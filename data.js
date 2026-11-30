@@ -226,6 +226,18 @@ const PROJECTS = [
 
   // ── Jeux de société ──────────────────────────────────────
   {
+    cat: "jeux", also: ["android"], new: true,
+    title: "QuizApk",
+    kind: "Quiz multijoueur · Android",
+    desc: "Crée tes quiz et lance la partie : le téléphone crée son propre Wi-Fi, chacun scanne un QR code, choisit son emoji et répond sur son téléphone, sans Internet. Élimination avec vies et duel final, ou course vers la ligne d'arrivée, thèmes animés, musique, historique et stats. 120 questions de plongée offertes.",
+    en: { kind: "Multiplayer quiz · Android",
+      desc: "Make your quizzes and start the game: the phone creates its own Wi-Fi, everyone scans a QR code, picks an emoji and answers on their phone, no Internet needed. Elimination with lives and a final duel, or a race to the finish line, animated themes, music, history and stats. 120 scuba diving questions included." },
+    url: "https://soaresden.github.io/myhtml/quizapk/",
+    apk: "https://soaresden.github.io/myhtml/quizapk/QuizApk.apk",
+    platforms: ["android"],
+    shot: "quizapk"
+  },
+  {
     cat: "jeux", wide: true,
     title: "Soundboard Loup-Garou",
     kind: "Soundboard + Maître du Jeu",
