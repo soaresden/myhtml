@@ -746,6 +746,18 @@ const PROJECTS = [
     shot: "ngage"
   },
   {
+    cat: "consoles", also: ["media"], new: true,
+    console: "retroid",
+    title: "GBA Vidéo",
+    kind: "Vidéo → cartouche Game Boy Advance",
+    desc: "Comme les cartouches « GBA Video » d'époque, mais avec ses propres vidéos : on dépose un MP4 sur la page, on voit le rendu exact dans une console simulée, puis on télécharge la ROM. Sur la console : lecture/pause, barre de progression avec sélecteur, sauts de 10 s et 1 min, volume, titre et son 13 kHz. Codec et lecteur maison en C, environ 40 min par cartouche de 32 Mo ; tout se passe dans le navigateur.",
+    en: { title: "GBA Video", kind: "Video → Game Boy Advance cartridge",
+      desc: "Like the old “GBA Video” cartridges, but with your own videos: drop an MP4 on the page, see the exact result in a simulated console, then download the ROM. On the console: play/pause, a progress bar with a scrubber, 10 s and 1 min jumps, volume, a title and 13 kHz sound. Home-made codec and C player, about 40 min per 32 MB cartridge; everything runs in the browser." },
+    url: "https://soaresden.github.io/myhtml/gbavideo/",
+    platforms: ["gba", "web"],
+    shot: "gbavideo"
+  },
+  {
     cat: "consoles", new: true,
     title: "Zelda Manager",
     kind: "Suivi 100 % · site web",
