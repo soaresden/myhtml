@@ -1,20 +1,23 @@
-// app.js — interface : choix de la vidéo, réglages, conversion, aperçu GBA et export de la ROM.
+// app.js — interface : choix de la vidéo, réglages, estimation de la place, conversion,
+// aperçu GBA et export des ROMs (une ou plusieurs cartouches).
 import {
-  chooseSize, buildContainer, buildRom, makeTitleBlob, audioRate, findContainer,
+  chooseSize, buildContainer, buildRom, makeTitleBlob, audioRate, findContainer, estimateSize, GbavDecoder,
   VBLANK_HZ, MAX_ROM, TITLE_W, TITLE_H,
 } from './gbav.js';
 import { GbaPlayer, KEY } from './preview.js';
 
 const $ = (id) => document.getElementById(id);
 const player = new GbaPlayer($('screen'));
-const settings = { width: 120, mode: 'fit', fps: 15, quality: 5, spv: 224, key: 3 };
+const settings = { width: 120, mode: 'fit', fps: 15, quality: 5, spv: 224, key: 3, parts: 1 };
 const QUALITY = ['', 'Minuscule', 'Très légère', 'Légère', 'Économe', 'Équilibrée', 'Soignée', 'Belle', 'Très belle', 'Superbe', 'Maximale'];
+const SAFETY = 1.06;          // l'estimation de l'image sous-évalue de 0 à 6 % (mesuré)
+const FIT_TARGET = MAX_ROM * 0.97;
+const CLIP_N = 6, CLIP_LEN = 10;
 
 let file = null;          // vidéo source
 let srcURL = null;
 let meta = null;          // { w, h, duration }
-let rom = null;           // dernière ROM produite
-let romIsFull = false;
+let roms = [];            // ROMs produites par la dernière conversion complète
 let busy = false;
 let audioCache = null;    // { file, rate, buffer }
 let playerBin = null;
@@ -22,20 +25,42 @@ let playerBin = null;
 // ───────────────────────── Réglages ─────────────────────────
 document.querySelectorAll('.seg').forEach((seg) => {
   seg.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    seg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    const b = e.target.closest('button'); if (!b || busy) return;
     const v = b.dataset.val;
     settings[seg.dataset.set] = isNaN(+v) ? v : +v;
+    syncUI(); scheduleEstimate();
   });
 });
-$('quality').addEventListener('input', (e) => { settings.quality = +e.target.value; showQuality(); });
-function showQuality() { $('qlabel').textContent = `${settings.quality} · ${QUALITY[settings.quality]}`; }
-showQuality();
+$('quality').addEventListener('input', (e) => { settings.quality = +e.target.value; syncUI(); scheduleEstimate(); });
+$('partsMinus').addEventListener('click', () => setParts(settings.parts - 1));
+$('partsPlus').addEventListener('click', () => setParts(settings.parts + 1));
+$('title').addEventListener('input', () => scheduleEstimate(800));
+function setParts(n) { if (busy) return; settings.parts = Math.max(1, Math.min(20, n)); syncUI(); scheduleEstimate(); }
+
+function syncUI() {
+  document.querySelectorAll('.seg').forEach((seg) => {
+    seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', String(settings[seg.dataset.set]) === b.dataset.val));
+  });
+  $('quality').value = settings.quality;
+  $('qlabel').textContent = `${settings.quality} · ${QUALITY[settings.quality]}`;
+  $('partsVal').textContent = settings.parts === 1 ? '1 cartouche' : `${settings.parts} cartouches`;
+  setButtons();
+}
+syncUI();
 
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab));
 }));
+
+const current = () => ({ ...settings, normalize: $('normalize').checked, title: $('title').value.trim() });
+
+/** Paramètres dérivés d'un jeu de réglages. */
+function derive(s) {
+  const size = chooseSize(meta.w, meta.h, s.width, s.mode);
+  const vpf = Math.round(VBLANK_HZ / s.fps);
+  return { size, vpf, fps: VBLANK_HZ / vpf, keyInterval: Math.max(1, Math.round(s.key * VBLANK_HZ / vpf)) };
+}
 
 // ───────────────────────── Choix du fichier ─────────────────────────
 const drop = $('drop');
@@ -62,51 +87,306 @@ async function openFile(f) {
   $('srcname').textContent = '🎞️ ' + f.name;
   $('srcinfo').textContent = `${meta.w}×${meta.h} · ${fmtDur(meta.duration)} · ${(f.size / 1048576).toFixed(1)} Mo`;
   $('title').value = f.name.replace(/\.[^.]+$/, '').replace(/[_.]+/g, ' ').slice(0, 40);
-  $('quick').disabled = $('full').disabled = false;
-  $('download').disabled = true; rom = null;
-  audioCache = null;
+  audioCache = null; roms = []; renderDownloads();
+  resetEstimator();
+  setButtons();
   status('✅ Vidéo prête — lance ⚡ Aperçu 10 s pour voir le rendu GBA', 0);
   overlay('⚡ Lance un aperçu de 10 s pour voir le rendu sur GBA');
+  scheduleEstimate(0);
 }
 
 async function openRom(f) {
   const bytes = new Uint8Array(await f.arrayBuffer());
   if (findContainer(bytes) < 0) { status('❌ Cette ROM ne contient pas de vidéo GBA Vidéo', 0); return; }
-  rom = bytes; romIsFull = true;
   overlay(null);
-  player.load(rom);
-  $('download').disabled = true;
-  showGauge(rom.length, null, null);
+  player.load(bytes);
+  exact = romSizes([bytes]);
+  renderGauge(); setStats(null);
   status(`📼 ${f.name} chargée — utilise les boutons de la console`, 100);
+}
+
+// ───────────────────────── Estimation de la place ─────────────────────────
+// Six extraits de 10 images répartis dans la vidéo sont encodés à part pour mesurer le coût
+// d'une image clé et d'une image ordinaire ; le son se calcule exactement.
+let estWorker = null, estSeq = 0, estCalls = new Map();
+let sentClips = new Set(), measureCache = new Map();
+let sampleVideo = null, clipLock = Promise.resolve();
+let estimate = null, estPending = false, estToken = 0, estTimer = 0;
+let exact = null;         // tailles réelles après une conversion complète
+
+function resetEstimator() {
+  estWorker?.terminate();
+  estWorker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  estWorker.onmessage = (e) => {
+    const m = e.data, cb = estCalls.get(m.id);
+    if (!cb) return;
+    estCalls.delete(m.id);
+    m.type === 'error' ? cb.reject(new Error(m.message)) : cb.resolve(m);
+  };
+  estCalls.clear(); sentClips = new Set(); measureCache = new Map();
+  sampleVideo = null; estimate = null; exact = null;
+}
+function callEst(msg) {
+  return new Promise((resolve, reject) => { const id = ++estSeq; estCalls.set(id, { resolve, reject }); estWorker.postMessage({ ...msg, id }); });
+}
+function locked(fn) { const p = clipLock.then(fn); clipLock = p.catch(() => {}); return p; }
+
+async function getSampleVideo() {
+  if (sampleVideo) return sampleVideo;
+  const v = document.createElement('video');
+  v.muted = true; v.preload = 'auto'; v.src = srcURL;
+  await once(v, 'loadeddata', 20000);
+  return (sampleVideo = v);
+}
+
+function ensureClips(s) {
+  const { size, vpf, fps } = derive(s);
+  const key = `${size.width}x${size.height}|${s.mode}|${vpf}`;
+  return locked(async () => {
+    if (sentClips.has(key)) return key;
+    const v = await getSampleVideo();
+    const grab = makeGrabber(v, size);
+    const clips = [];
+    for (let j = 0; j < CLIP_N; j++) {
+      const t0 = Math.max(0, Math.min(meta.duration - CLIP_LEN / fps - 0.05, meta.duration * (j + 0.5) / CLIP_N));
+      const clip = [];
+      for (let i = 0; i < CLIP_LEN; i++) {
+        v.currentTime = t0 + i / fps + 0.001;
+        await once(v, 'seeked', 15000);
+        clip.push(new Uint8ClampedArray(grab()).buffer);
+      }
+      clips.push(clip);
+    }
+    estWorker.postMessage({ type: 'clips', key, clips }, clips.flat());
+    sentClips.add(key);
+    return key;
+  });
+}
+
+async function measure(s) {
+  const { size, vpf } = derive(s);
+  const mkey = `${size.width}x${size.height}|${s.mode}|${vpf}|q${s.quality}`;
+  if (measureCache.has(mkey)) return measureCache.get(mkey);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const key = await ensureClips(s);
+    const r = await callEst({ type: 'measure', key, opts: { width: size.width, height: size.height, vblanksPerFrame: vpf, quality: s.quality } });
+    if (r.missing) { sentClips.delete(key); continue; }
+    const m = { keyBytes: r.keyBytes * SAFETY, pBytes: r.pBytes * SAFETY };
+    measureCache.set(mkey, m);
+    return m;
+  }
+  throw new Error('mesure impossible');
+}
+
+/** Taille estimée d'UNE cartouche (la plus longue partie) pour ces réglages. */
+function sizeOf(s, m) {
+  const { vpf, keyInterval } = derive(s);
+  const parts = Math.max(1, s.parts || 1);
+  const e = estimateSize({ duration: meta.duration / parts, vpf, spv: s.spv, keyInterval, keyBytes: m.keyBytes, pBytes: m.pBytes, title: !!s.title, playerBytes: playerBin?.length ?? 13312 });
+  return { ...e, parts, perPart: meta.duration / parts };
+}
+const partsNeeded = (s, m) => { for (let n = 1; n <= 40; n++) if (sizeOf({ ...s, parts: n }, m).total <= FIT_TARGET) return n; return 40; };
+
+function scheduleEstimate(delay = 350) {
+  if (!file) return;
+  exact = null;
+  clearTimeout(estTimer);
+  estPending = true; renderGauge();
+  estTimer = setTimeout(refreshEstimate, delay);
+}
+async function refreshEstimate() {
+  const tok = ++estToken;
+  const s = current();
+  try {
+    await getPlayer();
+    const m = await measure(s);
+    if (tok !== estToken) return;
+    estimate = { s, m, ...sizeOf(s, m), need: partsNeeded({ ...s, parts: 1 }, m) };
+  } catch (err) { console.warn('estimation', err); }
+  finally { if (tok === estToken) { estPending = false; renderGauge(); } }
+}
+
+/** Tailles réelles de ROMs produites. */
+function romSizes(list) {
+  const sizes = list.map((r) => {
+    const c = findContainer(r);
+    const d = new GbavDecoder(r, c + new DataView(r.buffer, r.byteOffset + c).getUint32(8, true));
+    return { total: r.length, audio: d.audioBytes, player: c, video: r.length - d.audioBytes - c, duration: d.duration };
+  });
+  const big = sizes.reduce((a, b) => (b.total > a.total ? b : a));
+  return { ...big, parts: list.length, all: sizes, bytesPerSec: (big.video + big.audio) / big.duration };
+}
+
+const MB = (b) => `${(b / 1048576).toFixed(1).replace('.', ',')} Mo`;
+const dot = (c) => `<i class="dot" style="background:${c}"></i>`;
+
+function renderGauge() {
+  const g = $('gauge');
+  if (!file && !exact) { g.hidden = true; return; }
+  g.hidden = false;
+  let d = exact || estimate;
+  const pending = !exact && estPending;
+  if (!d && file) {
+    // pas encore d'estimation : on montre déjà le son, exact
+    const s = current(), { vpf, keyInterval } = derive(s);
+    d = { ...estimateSize({ duration: meta.duration / s.parts, vpf, spv: s.spv, keyInterval, keyBytes: 0, pBytes: 0, playerBytes: 13312 }), parts: s.parts, perPart: meta.duration / s.parts, unknown: true };
+  }
+  const over = !d.unknown && d.total > MAX_ROM;
+  g.classList.toggle('over', over && !pending);
+  const scale = Math.max(MAX_ROM, d.total);
+  const pct = (b) => `${(b / scale) * 100}%`;
+  $('gv').style.width = d.unknown ? '12%' : pct(d.video);
+  $('gv').classList.toggle('pending', pending);
+  $('ga').style.width = pct(d.audio);
+  $('gp').style.width = pct(d.player);
+  $('glimit').hidden = !over;
+  if (over) $('glimit').style.left = `calc(${(MAX_ROM / scale) * 100}% - 1px)`;
+  const approx = exact ? '' : '≈ ';
+  $('gtext').textContent = d.unknown ? '🔍 calcul…' : `${over ? '⚠️ ' : exact ? '✅ ' : ''}${approx}${MB(d.total)} / 32 Mo${d.parts > 1 ? ` · ×${d.parts}` : ''}`;
+  const cap = d.unknown ? null : (MAX_ROM - d.player) / d.bytesPerSec;
+  $('glegend').innerHTML = [
+    `<span>${dot('#ff9a1f')}Image <b>${d.unknown ? '…' : approx + MB(d.video)}</b></span>`,
+    `<span>${dot('#8f6bff')}Son <b>${MB(d.audio)}</b></span>`,
+    d.unknown ? '' : over ? `<span>🚫 dépasse de <b>${MB(d.total - MAX_ROM)}</b></span>` : `<span>${dot('rgba(255,255,255,.25)')}Libre <b>${MB(MAX_ROM - d.total)}</b></span>`,
+    d.parts > 1 ? `<span>✂️ <b>${d.parts} cartouches</b> de ${fmtDur(d.perPart ?? d.duration)}</span>` : '',
+    cap ? `<span>⏱️ jusqu'à <b>${fmtDur(cap)}</b> par cartouche avec ces réglages</span>` : '',
+  ].filter(Boolean).join('');
+  const showFix = !exact && !pending && estimate && over;
+  $('gfix').hidden = !showFix;
+  if (showFix) $('splitn').textContent = estimate.need;
+}
+
+// ───────────────────────── 🪄 Faire tenir / ✂️ découper ─────────────────────────
+$('split').addEventListener('click', () => { if (estimate) setParts(estimate.need); });
+$('fit').addEventListener('click', autoFit);
+
+async function autoFit() {
+  if (busy || !file) return;
+  busy = true; setButtons();
+  const base = { ...current(), parts: 1 };
+  let tests = 0;
+  const fits = async (s) => {
+    tests++;
+    status(`🪄 Recherche des plus beaux réglages qui tiennent… (essai ${tests})`, Math.min(95, tests * 6));
+    return sizeOf(s, await measure(s)).total <= FIT_TARGET;
+  };
+  // du plus beau au plus économe : qualité ≥ 3 d'abord, puis fluidité, puis son, puis taille d'image
+  const fpsList = [30, 20, 15, 12, 10].filter((f) => f <= base.fps);
+  const spvList = base.spv ? [304, 224, 176].filter((v) => v <= base.spv) : [0];
+  const levels = fpsList.map((fps) => ({ fps }));
+  spvList.slice(1).forEach((spv) => levels.push({ fps: fpsList.at(-1), spv }));
+  if (base.width === 160) levels.push({ fps: fpsList.at(-1), spv: spvList.at(-1), width: 120 });
+  let found = null;
+  try {
+    for (const lv of levels) {
+      const s = { ...base, ...lv };
+      if (!(await fits({ ...s, quality: Math.min(3, base.quality) }))) continue;
+      let lo = Math.min(3, base.quality), hi = base.quality;   // lo tient toujours
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        if (await fits({ ...s, quality: mid })) lo = mid; else hi = mid - 1;
+      }
+      found = { ...s, quality: lo };
+      break;
+    }
+    if (!found) {
+      const last = { ...base, ...levels.at(-1) };
+      for (const q of [2, 1]) if (q < base.quality && await fits({ ...last, quality: q })) { found = { ...last, quality: q }; break; }
+    }
+  } catch (err) { console.warn(err); }
+  busy = false; setButtons();
+  if (found) {
+    Object.assign(settings, { width: found.width, fps: found.fps, spv: found.spv, quality: found.quality, parts: 1 });
+    syncUI(); scheduleEstimate(0);
+    status(`🪄 Ça tient ! ${QUALITY[found.quality].toLowerCase()} (${found.quality}), ${found.fps} i/s, son ${{ 0: 'coupé', 176: '10 kHz', 224: '13 kHz', 304: '18 kHz' }[found.spv]}`, 100);
+  } else {
+    const m = await measure(base);
+    setParts(partsNeeded(base, m));
+    status(`✂️ Trop long pour une seule cartouche, même au minimum : découpage en ${settings.parts} cartouches avec tes réglages`, 100);
+  }
 }
 
 // ───────────────────────── Conversion ─────────────────────────
 $('quick').addEventListener('click', () => convert(true));
 $('full').addEventListener('click', () => convert(false));
-$('download').addEventListener('click', () => {
-  if (!rom) return;
-  const name = ($('title').value.trim() || 'video').replace(/[\\/:*?"<>|]+/g, '').slice(0, 60) + '.gba';
+$('download').addEventListener('click', () => roms[0] && downloadRom(roms[0], 0));
+
+function romName(i) {
+  const base = ($('title').value.trim() || 'video').replace(/[\\/:*?"<>|]+/g, '').slice(0, 60);
+  return roms.length > 1 ? `${base} (${i + 1} sur ${roms.length}).gba` : `${base}.gba`;
+}
+function downloadRom(r, i) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([rom], { type: 'application/octet-stream' }));
-  a.download = name; a.click();
+  a.href = URL.createObjectURL(new Blob([r], { type: 'application/octet-stream' }));
+  a.download = romName(i); a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-});
+}
+function renderDownloads() {
+  const box = $('downloads');
+  box.querySelector('.parts')?.remove();
+  $('download').hidden = roms.length > 1;
+  $('download').disabled = busy || roms.length !== 1;
+  if (roms.length > 1) {
+    const g = document.createElement('div'); g.className = 'parts';
+    roms.forEach((r, i) => {
+      const b = document.createElement('button');
+      b.className = 'btn success small';
+      b.textContent = `💾 Partie ${i + 1} · ${MB(r.length)}`;
+      b.title = 'Télécharger et revoir cette partie dans la console';
+      b.addEventListener('click', () => { downloadRom(r, i); player.load(r); });
+      g.appendChild(b);
+    });
+    box.appendChild(g);
+  }
+}
 
 async function convert(quick) {
   if (busy || !file) return;
   busy = true; setButtons();
   player.stop();
-  const s = { ...settings, normalize: $('normalize').checked, title: $('title').value.trim() };
+  const s = current();
   const v = $('srcvideo');
-  const size = chooseSize(meta.w, meta.h, s.width, s.mode);
-  const vpf = Math.round(VBLANK_HZ / s.fps);
-  const fps = VBLANK_HZ / vpf;
-  const keyInterval = Math.max(1, Math.round(s.key * fps));
-  const start = quick ? Math.min(v.currentTime || 0, Math.max(0, meta.duration - 10)) : 0;
-  const dur = quick ? Math.min(10, meta.duration - start) : meta.duration;
+  const t0 = performance.now();
+  try {
+    if (quick) {
+      const start = Math.min(v.currentTime || 0, Math.max(0, meta.duration - 10));
+      const r = await convertRange(s, start, Math.min(10, meta.duration - start), '⚡ Aperçu');
+      player.load(r.rom);
+      setStats(r, true);
+      status(`✅ Aperçu prêt en ${((performance.now() - t0) / 1000).toFixed(1)} s — joue avec les boutons de la console 🎮`, 100);
+    } else {
+      const n = Math.max(1, s.parts), len = meta.duration / n, out = [];
+      let last = null;
+      for (let i = 0; i < n; i++) {
+        const start = i * len;
+        const part = { ...s, title: n > 1 && s.title ? `${s.title} · ${i + 1}/${n}` : s.title };
+        last = await convertRange(part, start, i === n - 1 ? meta.duration - start : len, n > 1 ? `🎬 Partie ${i + 1}/${n}` : '🎬 Conversion');
+        out.push(last.rom);
+      }
+      roms = out;
+      player.load(roms[0]);
+      exact = romSizes(roms);
+      renderGauge(); setStats(last, false);
+      const secs = (performance.now() - t0) / 1000;
+      status(n > 1 ? `🎉 ${n} cartouches prêtes en ${fmtDur(secs)} !` : `🎉 Cartouche prête : ${MB(roms[0].length)} en ${fmtDur(secs)} !`, 100);
+      celebrate();
+      if (exact.total > MAX_ROM) status('⚠️ La ROM dépasse 32 Mo : elle marche dans un émulateur, pas sur une vraie cartouche', 100);
+    }
+  } catch (err) {
+    console.error(err);
+    status('❌ ' + err.message, 0);
+  } finally {
+    v.pause(); v.playbackRate = 1; v.controls = true;
+    busy = false; setButtons(); renderDownloads();
+  }
+}
+
+/** Encode [start, start+dur] et renvoie { rom, stats, dur, audio }. */
+async function convertRange(s, start, dur, label) {
+  const v = $('srcvideo');
+  const { size, vpf, fps, keyInterval } = derive(s);
   const total = Math.max(1, Math.floor(dur * fps));
   const t0 = performance.now();
-
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
   let encoded = 0, sent = 0, waiters = [];
   const done = new Promise((resolve, reject) => {
@@ -123,10 +403,9 @@ async function convert(quick) {
     const p = (encoded + sent) / 2 / total;
     const el = (performance.now() - t0) / 1000;
     const eta = p > 0.02 ? Math.round(el / p - el) : null;
-    status(`⏳ ${quick ? 'Aperçu' : 'Conversion'} : ${Math.min(100, Math.round(p * 100))} %${eta != null ? ` · encore ≈ ${fmtDur(eta)}` : ''}`, p * 100);
+    status(`⏳ ${label} : ${Math.min(100, Math.round(p * 100))} %${eta != null ? ` · encore ≈ ${fmtDur(eta)}` : ''}`, p * 100);
   };
   worker.postMessage({ type: 'start', opts: { width: size.width, height: size.height, vblanksPerFrame: vpf, keyInterval, quality: s.quality } });
-
   try {
     const audioP = s.spv ? extractAudio(start, dur, s.spv, s.normalize).catch((err) => { console.warn(err); return null; }) : Promise.resolve(null);
     await extractFrames(v, {
@@ -135,51 +414,38 @@ async function convert(quick) {
       shouldWait: () => sent - encoded > keyInterval * 2 + 8,
       wait: () => new Promise((r) => waiters.push(r)),
     });
-    status('🔊 Préparation du son…', 99);
+    status(`🔊 ${label} : préparation du son…`, 99);
     const audio = await audioP;
+    if (s.spv && !audio) console.warn('son illisible : vidéo muette');
     const title = s.title ? renderTitle(s.title) : null;
     worker.postMessage({ type: 'finish', audio: audio?.buffer ?? null, spv: audio ? s.spv : 0, title: title?.buffer ?? null },
       [audio?.buffer, title?.buffer].filter(Boolean));
     const res = await done;
     const bin = await getPlayer();
-    rom = buildRom(bin, buildContainer([new Uint8Array(res.video)]));
-    romIsFull = !quick;
-    overlay(null);
-    player.load(rom);
-    const secs = (performance.now() - t0) / 1000;
-    const dataBytes = rom.length - bin.length;
-    const estFull = quick ? bin.length + dataBytes / dur * meta.duration : rom.length;
-    showGauge(rom.length, estFull, { ...res.stats, dur, secs, quick, audio: !!audio, bytesPerSec: dataBytes / dur, playerBytes: bin.length });
-    if (quick) {
-      status(`✅ Aperçu prêt en ${secs.toFixed(1)} s — joue avec les boutons de la console 🎮`, 100);
-    } else {
-      $('download').disabled = false;
-      status(`🎉 Cartouche prête : ${(rom.length / 1048576).toFixed(2)} Mo en ${fmtDur(secs)} !`, 100);
-      celebrate();
-    }
-    if (s.spv && !audio) status('⚠️ Son illisible dans ce fichier : la vidéo sera muette', 100);
-  } catch (err) {
-    console.error(err);
-    status('❌ ' + err.message, 0);
+    const rom = buildRom(bin, buildContainer([new Uint8Array(res.video)]));
+    return { rom, stats: res.stats, dur, audio: !!audio, bytesPerSec: (rom.length - bin.length) / dur };
   } finally {
     worker.terminate();
-    v.pause(); v.playbackRate = 1; v.controls = true;
-    busy = false; setButtons();
   }
 }
 
-/** Lit la vidéo (accélérée, muette) et capture une image à chaque instant voulu. */
-async function extractFrames(v, o) {
-  const { width: W, height: H, crop, fps, start, total } = o;
+function makeGrabber(v, size) {
+  const { width: W, height: H, crop } = size;
   const big = document.createElement('canvas'); big.width = W * 4; big.height = H * 4;
   const small = document.createElement('canvas'); small.width = W; small.height = H;
   const bctx = big.getContext('2d'), sctx = small.getContext('2d', { willReadFrequently: true });
   bctx.imageSmoothingQuality = 'high'; sctx.imageSmoothingQuality = 'high';
-  const grab = () => {
+  return () => {
     bctx.drawImage(v, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, W * 4, H * 4);
     sctx.drawImage(big, 0, 0, W, H);
     return sctx.getImageData(0, 0, W, H).data;
   };
+}
+
+/** Lit la vidéo (accélérée, muette) et capture une image à chaque instant voulu. */
+async function extractFrames(v, o) {
+  const { fps, start, total } = o;
+  const grab = makeGrabber(v, o);
   v.controls = false; v.pause();
   v.currentTime = start;
   await once(v, 'seeked', 20000);
@@ -234,21 +500,21 @@ async function extractAudio(start, dur, spv, normalize) {
   if (!audioCache || audioCache.file !== file || audioCache.rate !== rate) {
     const ctx = new OfflineAudioContext(1, 1, rate);
     const buffer = await ctx.decodeAudioData(await file.arrayBuffer());
-    audioCache = { file, rate, buffer };
+    audioCache = { file, rate, buffer, peak: null };
   }
   const b = audioCache.buffer;
-  const s0 = Math.floor(start * rate), n = Math.floor(dur * rate);
-  const out = new Int16Array(n);
   const ch = [];
   for (let c = 0; c < b.numberOfChannels; c++) ch.push(b.getChannelData(c));
-  let peak = 1e-6;
-  const mix = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    let s = 0; for (const d of ch) s += d[s0 + i] || 0;
-    s /= ch.length; mix[i] = s; peak = Math.max(peak, Math.abs(s));
+  const mono = (i) => { let s = 0; for (const d of ch) s += d[i] || 0; return s / ch.length; };
+  if (audioCache.peak == null) {
+    // pic sur tout le fichier : toutes les parties gardent le même volume
+    let peak = 1e-6; for (let i = 0; i < b.length; i++) peak = Math.max(peak, Math.abs(mono(i)));
+    audioCache.peak = peak;
   }
-  const g = normalize ? Math.min(8, 0.92 / peak) : 1;
-  for (let i = 0; i < n; i++) out[i] = Math.max(-32768, Math.min(32767, Math.round(mix[i] * g * 32767)));
+  const s0 = Math.floor(start * rate), n = Math.floor(dur * rate);
+  const g = normalize ? Math.min(8, 0.92 / audioCache.peak) : 1;
+  const out = new Int16Array(n);
+  for (let i = 0; i < n; i++) out[i] = Math.max(-32768, Math.min(32767, Math.round(mono(s0 + i) * g * 32767)));
   return out;
 }
 
@@ -273,29 +539,21 @@ async function getPlayer() {
 function status(text, pct) { $('ptext').textContent = text; $('pbar').style.width = `${Math.max(0, Math.min(100, pct))}%`; }
 function overlay(text) { const o = $('overlay'); o.hidden = !text; if (text) o.firstElementChild.textContent = text; }
 function setButtons() {
-  $('quick').disabled = $('full').disabled = busy || !file;
+  $('quick').disabled = $('full').disabled = $('fit').disabled = $('split').disabled = busy || !file;
   $('quick').textContent = busy ? '⏳ …' : '⚡ Aperçu 10 s';
+  $('full').textContent = settings.parts > 1 && !busy ? `🎬 Convertir en ${settings.parts} cartouches` : '🎬 Convertir tout';
   if (busy) $('download').disabled = true;
 }
 
-function showGauge(bytes, estFull, st) {
-  $('gauge').hidden = false;
-  const shown = estFull ?? bytes;
-  const pct = shown / MAX_ROM * 100;
-  $('gfill').style.width = `${Math.min(100, pct)}%`;
-  $('gfill').classList.toggle('over', shown > MAX_ROM);
-  $('gtext').textContent = `${st?.quick ? '≈ ' : ''}${(shown / 1048576).toFixed(1)} Mo / 32 Mo`;
-  if (!st) { $('stats').innerHTML = ''; return; }
-  const b = st.blocks, nb = b.reduce((a, c) => a + c, 0) || 1;
-  const capacity = (MAX_ROM - st.playerBytes) / st.bytesPerSec;
+function setStats(r, quick) {
+  if (!r) { $('stats').innerHTML = ''; return; }
+  const b = r.stats.blocks, nb = b.reduce((a, c) => a + c, 0) || 1;
   $('stats').innerHTML = [
-    st.quick ? `🔮 vidéo entière ≈ <b>${(estFull / 1048576).toFixed(1)} Mo</b>` : `📦 <b>${(bytes / 1048576).toFixed(2)} Mo</b>`,
-    `📈 <b>${(st.bytesPerSec / 1024).toFixed(1)} Ko/s</b>`,
-    `⏱️ tient jusqu'à <b>${fmtDur(capacity)}</b>`,
-    `🎯 netteté <b>${st.psnr.toFixed(1)} dB</b>`,
+    quick ? '⚡ extrait de 10 s :' : '🎬 dernière partie :',
+    `📈 <b>${(r.bytesPerSec / 1024).toFixed(1)} Ko/s</b>`,
+    `🎯 netteté <b>${r.stats.psnr.toFixed(1)} dB</b>`,
     `⏭️ <b>${Math.round(b[0] / nb * 100)} %</b> de blocs réutilisés`,
-    shown > MAX_ROM ? '⚠️ <b>trop gros</b> : baisse la qualité ou la fluidité' : '',
-  ].filter(Boolean).map((s) => `<span>${s}</span>`).join('');
+  ].map((s) => `<span>${s}</span>`).join('');
 }
 
 function celebrate() {

@@ -487,6 +487,34 @@ function quadVec(f, w, x0, y0, out, o) {
   }
 }
 
+// ───────────────────────── Estimation de la taille ─────────────────────────
+/**
+ * Mesure le coût moyen d'une image clé et d'une image ordinaire sur quelques extraits courts
+ * (chaque extrait = images consécutives au bon rythme). opts = mêmes options que GbavEncoder.
+ */
+export function measureClips(clips, opts) {
+  let kSum = 0, pSum = 0, pN = 0;
+  for (const clip of clips) {
+    const e = new GbavEncoder({ ...opts, keyInterval: clip.length });
+    for (const f of clip) e.pushFrame(f);
+    e.flushGop();
+    kSum += e.frames[0].length;
+    for (let i = 1; i < e.frames.length; i++) { pSum += e.frames[i].length; pN++; }
+  }
+  const keyBytes = kSum / clips.length;
+  return { keyBytes, pBytes: pN ? pSum / pN : keyBytes };
+}
+
+/** Taille de la ROM pour une durée donnée, à partir des coûts mesurés (la partie son est exacte). */
+export function estimateSize({ duration, vpf, spv, keyInterval, keyBytes, pBytes, title = true, playerBytes = 0 }) {
+  const nf = Math.max(1, Math.floor(duration * VBLANK_HZ / vpf));
+  const keys = Math.ceil(nf / keyInterval);
+  const video = keys * keyBytes + (nf - keys) * pBytes + nf * 4 + keys * 8 + HEADER_SIZE + (title ? TITLE_BYTES : 0) + 512;
+  const audio = spv ? Math.ceil((nf * vpf * spv + spv * 4) / 2) : 0;
+  const player = Math.ceil(playerBytes / 256) * 256;
+  return { frames: nf, video, audio, player, total: video + audio + player, bytesPerSec: (video + audio) / duration };
+}
+
 // ───────────────────────── Titre (bandeau 256×16, 4 bpp) ─────────────────────────
 /** gray : Uint8Array 256×16 (0..255) → palette (16 gris) + 64 tuiles rangées en 8 sprites 32×16. */
 export function makeTitleBlob(gray) {
