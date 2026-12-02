@@ -5,6 +5,7 @@ import {
   VBLANK_HZ, MAX_ROM, TITLE_W, TITLE_H,
 } from './gbav.js';
 import { GbaPlayer, KEY } from './preview.js';
+import { decodeAudioTrack } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const player = new GbaPlayer($('screen'));
@@ -19,8 +20,9 @@ let srcURL = null;
 let meta = null;          // { w, h, duration }
 let roms = [];            // ROMs produites par la dernière conversion complète
 let busy = false;
-let audioCache = null;    // { file, rate, buffer }
+let audioCache = null;    // { file, rate, progress, promise → {pcm, peak} }
 let playerBin = null;
+let warnings = [];        // avertissements de la dernière conversion (son illisible…)
 
 // ───────────────────────── Réglages ─────────────────────────
 document.querySelectorAll('.seg').forEach((seg) => {
@@ -251,15 +253,28 @@ function renderGauge() {
     d.parts > 1 ? `<span>✂️ <b>${d.parts} cartouches</b> de ${fmtDur(d.perPart ?? d.duration)}</span>` : '',
     cap ? `<span>⏱️ jusqu'à <b>${fmtDur(cap)}</b> par cartouche avec ces réglages</span>` : '',
   ].filter(Boolean).join('');
-  const showFix = !exact && !pending && estimate && over;
-  $('gfix').hidden = !showFix;
-  if (showFix) $('splitn').textContent = estimate.need;
+  $('gfix').hidden = !file;
+  const showSplit = !exact && !pending && estimate && over;
+  $('split').hidden = !showSplit;
+  if (showSplit) $('splitn').textContent = estimate.need;
 }
 
 // ───────────────────────── 🪄 Faire tenir / ✂️ découper ─────────────────────────
 $('split').addEventListener('click', () => { if (estimate) setParts(estimate.need); });
 $('fit').addEventListener('click', autoFit);
 
+/** Profils du plus beau au plus économe ; pour chacun, qualité minimale acceptable. */
+const PROFILES = [
+  { width: 160, fps: 30, spv: 304, qmin: 8 },
+  { width: 160, fps: 20, spv: 304, qmin: 6 },
+  { width: 160, fps: 15, spv: 224, qmin: 6 },
+  { width: 120, fps: 15, spv: 224, qmin: 4 },
+  { width: 120, fps: 12, spv: 224, qmin: 3 },
+  { width: 120, fps: 10, spv: 176, qmin: 1 },
+];
+const SPV_LABEL = { 0: 'son coupé', 176: 'son 10 kHz', 224: 'son 13 kHz', 304: 'son 18 kHz' };
+
+/** 🪄 Cherche les plus beaux réglages qui remplissent au mieux une cartouche (vers le haut comme vers le bas). */
 async function autoFit() {
   if (busy || !file) return;
   busy = true; setButtons();
@@ -267,21 +282,16 @@ async function autoFit() {
   let tests = 0;
   const fits = async (s) => {
     tests++;
-    status(`🪄 Recherche des plus beaux réglages qui tiennent… (essai ${tests})`, Math.min(95, tests * 6));
+    status(`🪄 Recherche des plus beaux réglages pour 32 Mo… (essai ${tests})`, Math.min(95, tests * 7));
     return sizeOf(s, await measure(s)).total <= FIT_TARGET;
   };
-  // du plus beau au plus économe : qualité ≥ 3 d'abord, puis fluidité, puis son, puis taille d'image
-  const fpsList = [30, 20, 15, 12, 10].filter((f) => f <= base.fps);
-  const spvList = base.spv ? [304, 224, 176].filter((v) => v <= base.spv) : [0];
-  const levels = fpsList.map((fps) => ({ fps }));
-  spvList.slice(1).forEach((spv) => levels.push({ fps: fpsList.at(-1), spv }));
-  if (base.width === 160) levels.push({ fps: fpsList.at(-1), spv: spvList.at(-1), width: 120 });
   let found = null;
   try {
-    for (const lv of levels) {
-      const s = { ...base, ...lv };
-      if (!(await fits({ ...s, quality: Math.min(3, base.quality) }))) continue;
-      let lo = Math.min(3, base.quality), hi = base.quality;   // lo tient toujours
+    for (const p of PROFILES) {
+      // on garde le cadrage, la précision des sauts et le choix « muet » de l'utilisateur
+      const s = { ...base, width: p.width, fps: p.fps, spv: base.spv ? p.spv : 0 };
+      if (!(await fits({ ...s, quality: p.qmin }))) continue;
+      let lo = p.qmin, hi = 10;   // lo tient toujours : on cherche la qualité la plus haute qui tient
       while (lo < hi) {
         const mid = Math.ceil((lo + hi) / 2);
         if (await fits({ ...s, quality: mid })) lo = mid; else hi = mid - 1;
@@ -289,20 +299,24 @@ async function autoFit() {
       found = { ...s, quality: lo };
       break;
     }
-    if (!found) {
-      const last = { ...base, ...levels.at(-1) };
-      for (const q of [2, 1]) if (q < base.quality && await fits({ ...last, quality: q })) { found = { ...last, quality: q }; break; }
-    }
   } catch (err) { console.warn(err); }
   busy = false; setButtons();
   if (found) {
+    const before = JSON.stringify([base.width, base.fps, base.spv, base.quality]);
     Object.assign(settings, { width: found.width, fps: found.fps, spv: found.spv, quality: found.quality, parts: 1 });
     syncUI(); scheduleEstimate(0);
-    status(`🪄 Ça tient ! ${QUALITY[found.quality].toLowerCase()} (${found.quality}), ${found.fps} i/s, son ${{ 0: 'coupé', 176: '10 kHz', 224: '13 kHz', 304: '18 kHz' }[found.spv]}`, 100);
+    const same = before === JSON.stringify([found.width, found.fps, found.spv, found.quality]);
+    const desc = `${found.width === 160 ? '🔍 détaillée' : '🧱 compacte'}, ${found.fps} i/s, ${SPV_LABEL[found.spv]}, qualité ${QUALITY[found.quality].toLowerCase()} (${found.quality})`;
+    status(same ? `🪄 Tes réglages étaient déjà les meilleurs : ${desc}` : `🪄 Réglages optimisés ! ${desc}`, 100);
+    if (!same) celebrate();
   } else {
-    const m = await measure(base);
-    setParts(partsNeeded(base, m));
-    status(`✂️ Trop long pour une seule cartouche, même au minimum : découpage en ${settings.parts} cartouches avec tes réglages`, 100);
+    // même au minimum ça ne tient pas : on découpe avec un profil équilibré
+    const p = PROFILES[3];
+    const s = { ...base, width: p.width, fps: p.fps, spv: base.spv ? p.spv : 0, quality: 5 };
+    Object.assign(settings, { width: s.width, fps: s.fps, spv: s.spv, quality: s.quality });
+    syncUI();
+    setParts(partsNeeded(s, await measure(s)));
+    status(`✂️ Trop long pour une seule cartouche, même au minimum : découpage en ${settings.parts} cartouches de ${fmtDur(meta.duration / settings.parts)}`, 100);
   }
 }
 
@@ -347,13 +361,15 @@ async function convert(quick) {
   const s = current();
   const v = $('srcvideo');
   const t0 = performance.now();
+  warnings = [];
+  const warn = (msg) => (warnings.length ? `${msg} — ${[...new Set(warnings)].join(' · ')}` : msg);
   try {
     if (quick) {
       const start = Math.min(v.currentTime || 0, Math.max(0, meta.duration - 10));
       const r = await convertRange(s, start, Math.min(10, meta.duration - start), '⚡ Aperçu');
       player.load(r.rom);
       setStats(r, true);
-      status(`✅ Aperçu prêt en ${((performance.now() - t0) / 1000).toFixed(1)} s — joue avec les boutons de la console 🎮`, 100);
+      status(warn(`✅ Aperçu prêt en ${((performance.now() - t0) / 1000).toFixed(1)} s — joue avec les boutons de la console 🎮`), 100);
     } else {
       const n = Math.max(1, s.parts), len = meta.duration / n, out = [];
       let last = null;
@@ -368,7 +384,7 @@ async function convert(quick) {
       exact = romSizes(roms);
       renderGauge(); setStats(last, false);
       const secs = (performance.now() - t0) / 1000;
-      status(n > 1 ? `🎉 ${n} cartouches prêtes en ${fmtDur(secs)} !` : `🎉 Cartouche prête : ${MB(roms[0].length)} en ${fmtDur(secs)} !`, 100);
+      status(warn(n > 1 ? `🎉 ${n} cartouches prêtes en ${fmtDur(secs)} !` : `🎉 Cartouche prête : ${MB(roms[0].length)} en ${fmtDur(secs)} !`), 100);
       celebrate();
       if (exact.total > MAX_ROM) status('⚠️ La ROM dépasse 32 Mo : elle marche dans un émulateur, pas sur une vraie cartouche', 100);
     }
@@ -407,16 +423,22 @@ async function convertRange(s, start, dur, label) {
   };
   worker.postMessage({ type: 'start', opts: { width: size.width, height: size.height, vblanksPerFrame: vpf, keyInterval, quality: s.quality } });
   try {
-    const audioP = s.spv ? extractAudio(start, dur, s.spv, s.normalize).catch((err) => { console.warn(err); return null; }) : Promise.resolve(null);
+    let audioErr = null;
+    const audioP = s.spv ? extractAudio(start, dur, s.spv, s.normalize).catch((err) => { console.warn(err); audioErr = err; return null; }) : Promise.resolve(null);
     await extractFrames(v, {
       ...size, fps, start, total,
       onFrame: (data) => { worker.postMessage({ type: 'frame', data: data.buffer }, [data.buffer]); sent++; progress(); },
       shouldWait: () => sent - encoded > keyInterval * 2 + 8,
       wait: () => new Promise((r) => waiters.push(r)),
     });
-    status(`🔊 ${label} : préparation du son…`, 99);
-    const audio = await audioP;
-    if (s.spv && !audio) console.warn('son illisible : vidéo muette');
+    // le son se décode en parallèle des images ; on affiche où il en est s'il reste à attendre
+    const tick = setInterval(() => {
+      const p = audioCache?.progress ?? 0;
+      status(`🔊 ${label} : préparation du son… ${Math.round(p * 100)} %`, 99);
+    }, 250);
+    let audio;
+    try { audio = await audioP; } finally { clearInterval(tick); }
+    if (s.spv && !audio) warnings.push(`🔇 son illisible (${audioErr?.message || 'format inconnu'}) : cartouche muette`);
     const title = s.title ? renderTitle(s.title) : null;
     worker.postMessage({ type: 'finish', audio: audio?.buffer ?? null, spv: audio ? s.spv : 0, title: title?.buffer ?? null },
       [audio?.buffer, title?.buffer].filter(Boolean));
@@ -494,27 +516,29 @@ async function extractFrames(v, o) {
   v.onended = null;
 }
 
-/** Décode la piste son au bon débit, en mono 16 bits. */
+/** Décode (une seule fois par fichier et par débit) toute la piste son, en continu. */
+function audioTrack(rate) {
+  if (!audioCache || audioCache.file !== file || audioCache.rate !== rate) {
+    const c = { file, rate, progress: 0, promise: null };
+    c.promise = decodeAudioTrack(file, rate, (p) => { c.progress = p; });
+    c.promise.catch(() => {});
+    audioCache = c;
+  }
+  return audioCache;
+}
+
+/** Extrait [start, start+dur] de la piste son au débit du lecteur, en mono 16 bits. */
 async function extractAudio(start, dur, spv, normalize) {
   const rate = Math.round(audioRate(spv));
-  if (!audioCache || audioCache.file !== file || audioCache.rate !== rate) {
-    const ctx = new OfflineAudioContext(1, 1, rate);
-    const buffer = await ctx.decodeAudioData(await file.arrayBuffer());
-    audioCache = { file, rate, buffer, peak: null };
-  }
-  const b = audioCache.buffer;
-  const ch = [];
-  for (let c = 0; c < b.numberOfChannels; c++) ch.push(b.getChannelData(c));
-  const mono = (i) => { let s = 0; for (const d of ch) s += d[i] || 0; return s / ch.length; };
-  if (audioCache.peak == null) {
-    // pic sur tout le fichier : toutes les parties gardent le même volume
-    let peak = 1e-6; for (let i = 0; i < b.length; i++) peak = Math.max(peak, Math.abs(mono(i)));
-    audioCache.peak = peak;
-  }
+  const { pcm, peak } = await audioTrack(rate).promise;
+  // gain calculé sur tout le fichier : toutes les parties gardent le même volume
+  const g = normalize && peak > 1e-4 ? Math.min(8, 0.92 / peak) : 1;
   const s0 = Math.floor(start * rate), n = Math.floor(dur * rate);
-  const g = normalize ? Math.min(8, 0.92 / audioCache.peak) : 1;
   const out = new Int16Array(n);
-  for (let i = 0; i < n; i++) out[i] = Math.max(-32768, Math.min(32767, Math.round(mono(s0 + i) * g * 32767)));
+  for (let i = 0; i < n; i++) {
+    const v = pcm[s0 + i] ?? 0;
+    out[i] = g === 1 ? v : Math.max(-32768, Math.min(32767, Math.round(v * g)));
+  }
   return out;
 }
 
