@@ -6,23 +6,29 @@
 const FALLBACK_MAX = 400 * 1024 * 1024;
 
 /**
- * Décode toute la piste son de `file` en mono 16 bits à `rate` Hz.
- * @returns {Promise<{pcm: Int16Array, peak: number}>}  (peak : 0..1, pour la normalisation)
+ * Décode la piste son de `file` en mono 16 bits à `rate` Hz.
+ * `range` ({ from, to } en secondes) : ne décode que ce passage (aperçu).
+ * @returns {Promise<{pcm: Int16Array, peak: number, start: number}>}
+ *   peak : 0..1 (normalisation) · start : instant (s) du premier échantillon de pcm
  */
-export async function decodeAudioTrack(file, rate, onProgress = () => {}) {
-  let track = null;
-  try { track = await readMp4AudioTrack(file); } catch (err) { console.warn('démultiplexage MP4 impossible :', err.message); }
+export async function decodeAudioTrack(file, rate, onProgress = () => {}, range = null) {
+  let track = tracks.get(file);
+  if (track === undefined) {
+    try { track = await readMp4AudioTrack(file); } catch (err) { console.warn('démultiplexage MP4 impossible :', err.message); track = null; }
+    tracks.set(file, track);
+  }
   if (track === 'none') throw new Error('pas de piste son');
   if (track && typeof AudioDecoder !== 'undefined') {
     const cfg = { codec: track.codec, sampleRate: track.sampleRate, numberOfChannels: track.channels };
     if (track.description) cfg.description = track.description;
     const sup = await AudioDecoder.isConfigSupported(cfg).catch(() => ({ supported: false }));
-    if (sup.supported) return decodeWithWebCodecs(file, track, cfg, rate, onProgress);
+    if (sup.supported) return decodeWithWebCodecs(file, track, cfg, rate, onProgress, range);
     console.warn('codec son non pris en charge par WebCodecs :', track.codec);
   }
   if (file.size > FALLBACK_MAX) throw new Error('son illisible dans le navigateur pour un fichier aussi gros (utilise tools/convert.mjs)');
-  return decodeWithAudioContext(file, rate);
+  return { ...(await decodeWithAudioContext(file, rate)), start: 0 };
 }
+const tracks = new WeakMap();   // fichier → description de la piste son (lue une seule fois)
 
 // ───────────────────────── MP4 : lecture des boîtes ─────────────────────────
 async function readBytes(file, start, end) { return new Uint8Array(await file.slice(start, end).arrayBuffer()); }
@@ -222,11 +228,35 @@ class Resampler {
   result() { this.drain(true); return { pcm: this.out.slice(0, this.n), peak: this.peak }; }
 }
 
-async function decodeWithWebCodecs(file, t, cfg, rate, onProgress) {
+/** Regroupe les paquets [i0, i1) en lectures contiguës : on ne lit que les octets du son, jamais ceux de l'image. */
+function readPlan(t, i0, i1) {
+  const runs = [];
+  let r = null;
+  for (let k = i0; k < i1; k++) {
+    const o = t.offsets[k], e = o + t.sizes[k];
+    // on prolonge la lecture si le trou jusqu'au paquet suivant est petit (moins cher que relancer
+    // une lecture), sans dépasser 4 Mo ; les grands trous (l'image) ne sont jamais lus
+    if (r && o >= r.end && o - r.end <= 131072 && e - r.start <= 4194304) { r.end = e; r.last = k + 1; }
+    else { r = { start: o, end: e, first: k, last: k + 1 }; runs.push(r); }
+  }
+  return runs;
+}
+
+async function decodeWithWebCodecs(file, t, cfg, rate, onProgress, range) {
   const total = t.sizes.length;
-  const lastT = total ? t.times[total - 1] / t.timescale : 0;
+  const sec = (k) => t.times[k] / t.timescale - t.skip;   // instant d'un paquet dans la vidéo
+  let i0 = 0, i1 = total;
+  if (range) {
+    while (i0 + 1 < total && sec(i0 + 1) <= range.from) i0++;
+    i0 = Math.max(0, i0 - 2);                       // deux paquets d'avance pour amorcer le décodeur
+    i1 = i0;
+    while (i1 < total && sec(i1) < range.to + 0.1) i1++;
+    i1 = Math.min(total, i1 + 1);
+  }
+  const start = i0 === 0 ? 0 : sec(i0);
+  const lastT = total ? (range ? range.to - start : sec(total - 1)) : 0;
   const rs = new Resampler(t.sampleRate, rate, (lastT + 1) * rate);
-  let skipIn = Math.round(t.skip * t.sampleRate);   // échantillons à jeter au début
+  let skipIn = i0 === 0 ? Math.round(t.skip * t.sampleRate) : 0;   // « préchauffage » de l'encodeur à jeter
   let failure = null;
   const dec = new AudioDecoder({
     output: (ad) => {
@@ -251,29 +281,27 @@ async function decodeWithWebCodecs(file, t, cfg, rate, onProgress) {
     error: (e) => { failure = e; },
   });
   dec.configure(cfg);
-  const WINDOW = 2 * 1024 * 1024;
-  let i = 0;
-  while (i < total) {
+  const runs = readPlan(t, i0, i1);
+  // lectures en avance (4 en vol) pendant que le décodeur travaille
+  const AHEAD = 4, pending = [];
+  let next = 0;
+  const fill = () => { while (pending.length < AHEAD && next < runs.length) { const r = runs[next++]; pending.push(readBytes(file, r.start, r.end)); } };
+  fill();
+  for (const r of runs) {
     if (failure) throw failure;
-    // lit une fenêtre contiguë du fichier couvrant plusieurs paquets
-    const start = t.offsets[i];
-    let j = i;
-    while (j < total && t.offsets[j] + t.sizes[j] - start <= WINDOW && t.offsets[j] >= start) j++;
-    if (j === i) j = i + 1;
-    const end = Math.max(...Array.from({ length: j - i }, (_, k) => t.offsets[i + k] + t.sizes[i + k]));
-    const bytes = await readBytes(file, start, end);
-    for (let k = i; k < j; k++) {
-      const o = t.offsets[k] - start;
+    const bytes = await pending.shift();
+    fill();
+    for (let k = r.first; k < r.last; k++) {
+      const o = t.offsets[k] - r.start;
       dec.decode(new EncodedAudioChunk({ type: 'key', timestamp: Math.round(t.times[k] / t.timescale * 1e6), data: bytes.subarray(o, o + t.sizes[k]) }));
     }
-    i = j;
-    while (dec.decodeQueueSize > 200) await new Promise((r) => setTimeout(r, 0));
-    onProgress(i / total);
+    while (dec.decodeQueueSize > 200) await new Promise((res) => setTimeout(res, 0));
+    onProgress((r.last - i0) / Math.max(1, i1 - i0));
   }
   await dec.flush();
   dec.close();
   if (failure) throw failure;
-  return rs.result();
+  return { ...rs.result(), start };
 }
 
 async function decodeWithAudioContext(file, rate) {

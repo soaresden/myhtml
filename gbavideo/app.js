@@ -20,7 +20,7 @@ let srcURL = null;
 let meta = null;          // { w, h, duration }
 let roms = [];            // ROMs produites par la dernière conversion complète
 let busy = false;
-let audioCache = null;    // { file, rate, progress, promise → {pcm, peak} }
+let audioCache = null;    // { file, rate, done, promise → {pcm, peak, start} }
 let playerBin = null;
 let warnings = [];        // avertissements de la dernière conversion (son illisible…)
 
@@ -75,7 +75,7 @@ $('change').addEventListener('click', () => $('file').click());
 async function openFile(f) {
   if (busy) return;
   if (/\.gba$/i.test(f.name)) return openRom(f);
-  file = f;
+  file = f; meta = null; estimate = exact = null; setButtons();
   if (srcURL) URL.revokeObjectURL(srcURL);
   srcURL = URL.createObjectURL(f);
   const v = $('srcvideo');
@@ -190,7 +190,7 @@ function sizeOf(s, m) {
 const partsNeeded = (s, m) => { for (let n = 1; n <= 40; n++) if (sizeOf({ ...s, parts: n }, m).total <= FIT_TARGET) return n; return 40; };
 
 function scheduleEstimate(delay = 350) {
-  if (!file) return;
+  if (!file || !meta) return;   // vidéo pas encore chargée : l'estimation partira à la fin du chargement
   exact = null;
   clearTimeout(estTimer);
   estPending = true; renderGauge();
@@ -228,6 +228,7 @@ function renderGauge() {
   g.hidden = false;
   let d = exact || estimate;
   const pending = !exact && estPending;
+  if (!d && !meta) { g.hidden = true; return; }
   if (!d && file) {
     // pas encore d'estimation : on montre déjà le son, exact
     const s = current(), { vpf, keyInterval } = derive(s);
@@ -366,7 +367,7 @@ async function convert(quick) {
   try {
     if (quick) {
       const start = Math.min(v.currentTime || 0, Math.max(0, meta.duration - 10));
-      const r = await convertRange(s, start, Math.min(10, meta.duration - start), '⚡ Aperçu');
+      const r = await convertRange(s, start, Math.min(10, meta.duration - start), '⚡ Aperçu', true);
       player.load(r.rom);
       setStats(r, true);
       status(warn(`✅ Aperçu prêt en ${((performance.now() - t0) / 1000).toFixed(1)} s — joue avec les boutons de la console 🎮`), 100);
@@ -398,7 +399,7 @@ async function convert(quick) {
 }
 
 /** Encode [start, start+dur] et renvoie { rom, stats, dur, audio }. */
-async function convertRange(s, start, dur, label) {
+async function convertRange(s, start, dur, label, quick = false) {
   const v = $('srcvideo');
   const { size, vpf, fps, keyInterval } = derive(s);
   const total = Math.max(1, Math.floor(dur * fps));
@@ -424,7 +425,7 @@ async function convertRange(s, start, dur, label) {
   worker.postMessage({ type: 'start', opts: { width: size.width, height: size.height, vblanksPerFrame: vpf, keyInterval, quality: s.quality } });
   try {
     let audioErr = null;
-    const audioP = s.spv ? extractAudio(start, dur, s.spv, s.normalize).catch((err) => { console.warn(err); audioErr = err; return null; }) : Promise.resolve(null);
+    const audioP = s.spv ? extractAudio(start, dur, s.spv, s.normalize, quick).catch((err) => { console.warn(err); audioErr = err; return null; }) : Promise.resolve(null);
     await extractFrames(v, {
       ...size, fps, start, total,
       onFrame: (data) => { worker.postMessage({ type: 'frame', data: data.buffer }, [data.buffer]); sent++; progress(); },
@@ -433,7 +434,7 @@ async function convertRange(s, start, dur, label) {
     });
     // le son se décode en parallèle des images ; on affiche où il en est s'il reste à attendre
     const tick = setInterval(() => {
-      const p = audioCache?.progress ?? 0;
+      const p = audioProgress;
       status(`🔊 ${label} : préparation du son… ${Math.round(p * 100)} %`, 99);
     }, 250);
     let audio;
@@ -516,27 +517,36 @@ async function extractFrames(v, o) {
   v.onended = null;
 }
 
+let audioProgress = 0;     // avancement (0..1) du décodage du son en cours
+
 /** Décode (une seule fois par fichier et par débit) toute la piste son, en continu. */
 function audioTrack(rate) {
   if (!audioCache || audioCache.file !== file || audioCache.rate !== rate) {
-    const c = { file, rate, progress: 0, promise: null };
-    c.promise = decodeAudioTrack(file, rate, (p) => { c.progress = p; });
-    c.promise.catch(() => {});
+    const c = { file, rate, done: false, promise: null };
+    c.promise = decodeAudioTrack(file, rate, (p) => { audioProgress = p; });
+    c.promise.then(() => { c.done = true; }, () => {});
     audioCache = c;
   }
   return audioCache;
 }
 
-/** Extrait [start, start+dur] de la piste son au débit du lecteur, en mono 16 bits. */
-async function extractAudio(start, dur, spv, normalize) {
+/**
+ * Extrait [start, start+dur] du son au débit du lecteur, en mono 16 bits.
+ * Aperçu : on ne décode que ce passage (sauf si toute la piste est déjà prête).
+ */
+async function extractAudio(start, dur, spv, normalize, quick) {
   const rate = Math.round(audioRate(spv));
-  const { pcm, peak } = await audioTrack(rate).promise;
-  // gain calculé sur tout le fichier : toutes les parties gardent le même volume
-  const g = normalize && peak > 1e-4 ? Math.min(8, 0.92 / peak) : 1;
-  const s0 = Math.floor(start * rate), n = Math.floor(dur * rate);
+  audioProgress = 0;
+  const full = audioCache && audioCache.file === file && audioCache.rate === rate ? audioCache : null;
+  let r;
+  if (quick && !full) r = await decodeAudioTrack(file, rate, (p) => { audioProgress = p; }, { from: start, to: start + dur });
+  else r = await audioTrack(rate).promise;
+  // gain calculé sur toute la piste (conversion) : toutes les parties gardent le même volume
+  const g = normalize && r.peak > 1e-4 ? Math.min(8, 0.92 / r.peak) : 1;
+  const s0 = Math.round((start - r.start) * rate), n = Math.floor(dur * rate);
   const out = new Int16Array(n);
   for (let i = 0; i < n; i++) {
-    const v = pcm[s0 + i] ?? 0;
+    const v = r.pcm[s0 + i] ?? 0;
     out[i] = g === 1 ? v : Math.max(-32768, Math.min(32767, Math.round(v * g)));
   }
   return out;
@@ -563,7 +573,7 @@ async function getPlayer() {
 function status(text, pct) { $('ptext').textContent = text; $('pbar').style.width = `${Math.max(0, Math.min(100, pct))}%`; }
 function overlay(text) { const o = $('overlay'); o.hidden = !text; if (text) o.firstElementChild.textContent = text; }
 function setButtons() {
-  $('quick').disabled = $('full').disabled = $('fit').disabled = $('split').disabled = busy || !file;
+  $('quick').disabled = $('full').disabled = $('fit').disabled = $('split').disabled = busy || !file || !meta;
   $('quick').textContent = busy ? '⏳ …' : '⚡ Aperçu 10 s';
   $('full').textContent = settings.parts > 1 && !busy ? `🎬 Convertir en ${settings.parts} cartouches` : '🎬 Convertir tout';
   if (busy) $('download').disabled = true;
@@ -573,10 +583,10 @@ function setStats(r, quick) {
   if (!r) { $('stats').innerHTML = ''; return; }
   const b = r.stats.blocks, nb = b.reduce((a, c) => a + c, 0) || 1;
   $('stats').innerHTML = [
-    quick ? '⚡ extrait de 10 s :' : '🎬 dernière partie :',
+    quick ? '⚡ aperçu' : '🎬 rendu',
     `📈 <b>${(r.bytesPerSec / 1024).toFixed(1)} Ko/s</b>`,
     `🎯 netteté <b>${r.stats.psnr.toFixed(1)} dB</b>`,
-    `⏭️ <b>${Math.round(b[0] / nb * 100)} %</b> de blocs réutilisés`,
+    `⏭️ <b>${Math.round(b[0] / nb * 100)} %</b> repris`,
   ].map((s) => `<span>${s}</span>`).join('');
 }
 
