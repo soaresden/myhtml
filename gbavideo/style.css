@@ -95,9 +95,10 @@ input[type=text] {
 .glegend { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 12.5px; color: var(--muted); }
 .glegend b { color: var(--text); }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
-.gfix { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.gfix { display: flex; gap: 6px; margin-top: 8px; }
+.gfix > .btn { flex: 1; min-width: 0; }
 .btn.small { padding: 7px 8px; font-size: 12.5px; border-radius: 10px; }
-#fit { background: linear-gradient(135deg, #7a5cff, #b06bff); border: 0; color: #fff; }
+#fit { background: linear-gradient(135deg, #7a5cff, #b06bff); border: 0; color: #fff; font-weight: 700; }
 .stats { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 3px 12px; color: var(--muted); font-size: 12px; }
 .stats:empty { display: none; }
 .stats b { color: var(--text); }
