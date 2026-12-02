@@ -91,7 +91,10 @@
             </div>
             <small class="muted">précision des avances rapides</small>
           </div>
-          <p class="muted small">Une cartouche contient au plus 32 Mo. L'aperçu de 10 s estime la taille de la vidéo entière.</p>
+          <div class="row"><span>Découper</span>
+            <div class="stepper"><button id="partsMinus" aria-label="Moins">−</button><b id="partsVal">1 cartouche</b><button id="partsPlus" aria-label="Plus">+</button></div>
+          </div>
+          <p class="muted small">Une cartouche contient au plus 32 Mo. Trop long ? 🪄 baisse les réglages juste ce qu'il faut, ou ✂️ découpe la vidéo en parties de même durée, une ROM par partie.</p>
         </div>
       </div>
 
@@ -103,12 +106,22 @@
       <div class="progress" id="progress"><div id="pbar"></div><span id="ptext">Choisis une vidéo pour commencer</span></div>
 
       <div class="gauge" id="gauge" hidden>
-        <div class="gauge-head"><span>💾 Cartouche</span><span id="gtext"></span></div>
-        <div class="gauge-bar"><div id="gfill"></div></div>
+        <div class="gauge-head"><span>💾 Cartouche <small class="muted">32 Mo</small></span><span id="gtext"></span></div>
+        <div class="gauge-bar" id="gbar">
+          <div class="gseg gv" id="gv" title="Image"></div><div class="gseg ga" id="ga" title="Son"></div><div class="gseg gp" id="gp" title="Lecteur"></div>
+          <i class="glimit" id="glimit" hidden></i>
+        </div>
+        <div class="glegend" id="glegend"></div>
+        <div class="gfix" id="gfix" hidden>
+          <button id="fit" class="btn small">🪄 Faire tenir sur 1 cartouche</button>
+          <button id="split" class="btn small">✂️ Couper en <b id="splitn">2</b> cartouches</button>
+        </div>
         <div id="stats" class="stats"></div>
       </div>
 
-      <button id="download" class="btn success" disabled>💾 Télécharger la ROM .gba</button>
+      <div id="downloads" class="downloads">
+        <button id="download" class="btn success" disabled>💾 Télécharger la ROM .gba</button>
+      </div>
     </section>
 
     <section id="right">
