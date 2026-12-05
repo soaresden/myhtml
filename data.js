@@ -372,14 +372,17 @@ const PROJECTS = [
   // ── Mods & traductions ───────────────────────────────────
   {
     cat: "mods", wide: true, new: true,
-    title: "Cool Boarders 2 Remix",
-    kind: "Remix PS1 · patcheur en ligne",
-    desc: "Cool Boarders 2 (PAL) remixé : Boss, Gray et Snowman en championnat, Jicchi, Nick et Kelly jouables, Hard + Mirror, boost à la SSX avec R2 sur les figures, classement à la Mario Kart, vue arrière… et un écran REMIX dans le jeu pour régler chaque mod. Le site fabrique le .chd à partir de ton propre disque ; un patcheur Batocera fait pareil sur la console.",
-    en: { title: "Cool Boarders 2 Remix", kind: "PS1 remix · online patcher",
-      desc: "Cool Boarders 2 (PAL) remixed: Boss, Gray and Snowman in the championship, Jicchi, Nick and Kelly playable, Hard + Mirror, an SSX style R2 boost earned with tricks, a Mario Kart style ranking, rear view… and an in-game REMIX screen to switch each mod. The site builds the .chd from your own disc; a Batocera patcher does the same on the console." },
-    url: "https://soaresden.github.io/CB2Remix/",
-    repo: "CB2Remix",
-    platforms: ["ps1", "web", "handheld"],
+    title: "Cool Boarders 2 : décomp, portage PC et Remix",
+    kind: "Décompilation PS1 · portage Windows · patcheur en ligne",
+    desc: "Cool Boarders 2 (PAL) décompilé : les 15 binaires se reconstruisent à l'identique et 1 618 fonctions sont réécrites en C lisible. Avec ça, un portage Windows natif qui lit ton .chd : 60 images/s fluides en course, 16:9, rendu jusqu'en x4, textes et HUD redessinés en vectoriel, F2 pour revenir aux graphismes d'origine. Et le Remix (v90) : Boss, Gray et Snowman en championnat, Jicchi, Nick et Kelly jouables, boost à la SSX, compteur de vitesse, nouvelles caméras, menus des riders et des planches repensés, vraies touches PlayStation en couleur… un écran REMIX dans le jeu règle chaque mod. Le site fabrique le .chd à partir de ton propre disque ; un patcheur Batocera fait pareil sur la console.",
+    en: { title: "Cool Boarders 2: decomp, PC port and Remix", kind: "PS1 decompilation · Windows port · online patcher",
+      desc: "Cool Boarders 2 (PAL) decompiled: the 15 binaries rebuild byte for byte and 1,618 functions are rewritten as readable C. On top of that, a native Windows port that reads your .chd: smooth 60 fps races, 16:9, rendering up to x4, texts and HUD redrawn as vectors, F2 to switch back to the original graphics. And the Remix (v90): Boss, Gray and Snowman in the championship, Jicchi, Nick and Kelly playable, an SSX style boost, a speedometer, new camera views, reworked rider and board menus, real colour PlayStation buttons… an in-game REMIX screen switches each mod. The site builds the .chd from your own disc; a Batocera patcher does the same on the console." },
+    url: "https://soaresden.github.io/Cb2Remix/",
+    repo: "Cb2Remix",
+    links: [
+      { label: "Patcheur Remix", en: "Remix patcher", url: "https://soaresden.github.io/Cb2Remix/remix/" }
+    ],
+    platforms: ["ps1", "pc", "web", "handheld"],
     shot: "cb2remix", accent: "#d97706"
   },
   {
