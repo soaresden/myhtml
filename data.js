@@ -609,7 +609,7 @@ const PROJECTS = [
       desc: "The Link's Awakening sequel I'm building from scratch: Marin made a wish, she comes back as a seagull and travels with Link through an archipelago where nobody dreams anymore. Story, islands, rooms, original music, sprites and dialogue are all new; only the Oracle of Ages engine is reused. The full game is out: eight islands, eight temples and two hidden dungeons, from the shipwreck to the ending, in French or English. It's a patch to apply to your own Oracle of Ages ROM. Also on board: the showman's two minesweepers, a Pac-Man-style maze with Lynels on your heels, free diving, hide-and-seek, spinning-top shooting, the brass band's dance, singing, a boss to beat in rhythm Dance Dance Revolution-style, a whole floor in the dark… and a twist we won't tell." },
     url: "https://soaresden.github.io/ZeldaGullsOfLife/",
     repo: "ZeldaGullsOfLife",
-    links: [{ label: "Jouer : v1.0.2, le jeu complet (patch)", en: "Play: v1.0.2, the full game (patch)", url: "https://github.com/soaresden/ZeldaGullsOfLife/releases/latest" }],
+    links: [{ label: "Jouer : v1.0.3, le jeu complet (patch)", en: "Play: v1.0.3, the full game (patch)", url: "https://github.com/soaresden/ZeldaGullsOfLife/releases/latest" }],
     platforms: ["gbc"],
     shot: "gullsoflife"
   },
