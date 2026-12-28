@@ -448,6 +448,19 @@ const PROJECTS = [
     art: "mwbatocera", accent: "#ff8a1e"
   },
   {
+    cat: "consoles", also: ["mods"], new: true, wide: true,
+    console: "retroid",
+    title: "Duke Nukem II sur Batocera",
+    kind: "Portage natif · page d'installation",
+    desc: "Le Duke Nukem II de 1993, en natif avec le moteur libre RigelEngine : Batocera (Retroid et PC), ROCKNIX et RetroBat. On dépose l'installeur GOG ou le dossier du jeu sur la page, elle rend le zip prêt à copier, sans rien envoyer. Confirmé sur Retroid ; ROCKNIX et RetroBat restent à essayer.",
+    en: { title: "Duke Nukem II on Batocera", kind: "Native port · installation page",
+      desc: "The 1993 Duke Nukem II, native with the open source RigelEngine: Batocera (Retroid and PC), ROCKNIX and RetroBat. Drop the GOG installer or the game folder on the page and it gives you the zip ready to copy, with nothing uploaded. Confirmed on Retroid; ROCKNIX and RetroBat are still to be tried." },
+    url: "https://soaresden.github.io/DukeNukem2-Batocera/",
+    repo: "DukeNukem2-Batocera",
+    platforms: ["handheld", "pc", "web"],
+    shot: "dukenukem2", accent: "#d3200f"
+  },
+  {
     cat: "mods", game: "nfsmw", new: true,
     title: "La MX-5 dans Most Wanted",
     kind: "Mod voiture · générateur en ligne",
