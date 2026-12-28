@@ -320,7 +320,7 @@ let sheetText = "", sheetPage = 0;
 function fitSheet(){
   const inner = $("#sheetInner"), desc = sheet.querySelector(".sheet-desc");
   if (!sheet.open || !desc) return;
-  const fits = () => inner.scrollHeight <= inner.clientHeight + 1;
+  const fits = () => inner.scrollHeight <= inner.clientHeight && inner.offsetWidth === inner.clientWidth; // la barre peut venir d'une fraction de pixel
   const shrink = () => { for (let k = 0; k <= 12; k++) { sheet.style.setProperty("--k", k / 12); if (fits()) return true; } return false; };
   desc.textContent = sheetText;
   if (!shrink()) {

@@ -630,18 +630,19 @@ const PROJECTS = [
   {
     cat: "mods", game: "zelda", new: true,
     title: "Zelda Oracles Combined en 5 langues",
-    kind: "Traduction + options · patcher en ligne",
-    desc: "Le hack « crossworld » qui réunit Oracle of Ages et Oracle of Seasons dans une seule ROM, en français, anglais, allemand, italien et espagnol (traductions officielles des ROMs européennes). Options à cocher : une grotte avec les 8 boss à la suite, trois anneaux à la fois, nager sans marteler, moins de répétition, suivi 100 % (tout se trouve en une seule partie), cœurs et récompenses sur la carte, barre d'état en bas… Ou, au choix, les deux jeux séparés avec juste la barre en bas, ou une version anglaise pour cartouche flash de 2 Mo. La ROM est fabriquée dans le navigateur à partir de ses propres jeux.",
-    en: { title: "Zelda Oracles Combined in 5 languages", kind: "Translation + options · online patcher",
-      desc: "The crossworld hack that merges Oracle of Ages and Oracle of Seasons into one ROM, in French, English, German, Italian and Spanish (official translations from the European ROMs). Options to tick: a cave with the 8 bosses in a row, three rings at once, swimming without mashing, less grinding, a 100% tracker (everything can be found in a single playthrough), hearts and rewards on the map, status bar at the bottom… Or, if you prefer, the two separate games with just the bottom bar, or an English build for 2 MB flash carts. The ROM is built in the browser from your own games." },
+    kind: "Traduction + options · en ligne et sur Android",
+    desc: "Le hack « crossworld » qui réunit Oracle of Ages et Oracle of Seasons dans une seule ROM, en français, anglais, allemand, italien et espagnol (traductions officielles des ROMs européennes). Options à cocher : une grotte avec les 8 boss à la suite, trois anneaux à la fois, nager sans marteler, moins de répétition, suivi 100 % (tout se trouve en une seule partie), cœurs et récompenses sur la carte, barre d'état en bas… Ou, au choix, les deux jeux séparés avec juste la barre en bas, ou une version anglaise pour cartouche flash de 2 Mo. La ROM est fabriquée dans le navigateur à partir de ses propres jeux. Et sur téléphone, une appli Android (sans les jeux) la fabrique et la fait tourner, au doigt ou à la manette ; la langue et les options se changent en cours de partie.",
+    en: { title: "Zelda Oracles Combined in 5 languages", kind: "Translation + options · online and on Android",
+      desc: "The crossworld hack that merges Oracle of Ages and Oracle of Seasons into one ROM, in French, English, German, Italian and Spanish (official translations from the European ROMs). Options to tick: a cave with the 8 bosses in a row, three rings at once, swimming without mashing, less grinding, a 100% tracker (everything can be found in a single playthrough), hearts and rewards on the map, status bar at the bottom… Or, if you prefer, the two separate games with just the bottom bar, or an English build for 2 MB flash carts. The ROM is built in the browser from your own games. On a phone, an Android app (games not included) builds it and runs it, by touch or with a controller; language and options can be changed mid-game." },
     url: "https://soaresden.github.io/ZeldaOracleCombinedFR/",
     repo: "ZeldaOracleCombinedFR",
     links: [
+      { label: "Appli Android", en: "Android app", url: "https://github.com/soaresden/ZeldaOracleCombinedFR/releases/latest/download/ZeldaOracles-android.apk" },
       { label: "Patchs BPS (v2.2.1)", en: "BPS patches (v2.2.1)", url: "https://github.com/soaresden/ZeldaOracleCombinedFR/releases/latest" },
-      { label: "Fiche romhacking.net", en: "romhacking.net page", url: "https://www.romhacking.net/hacks/10150/" },
-      { label: "Fork oracles-disasm (branche fr/crossworld1)", en: "oracles-disasm fork (fr/crossworld1 branch)", url: "https://github.com/soaresden/oracles-disasm/tree/fr/crossworld1" }
+      { label: "romhacking.net", url: "https://www.romhacking.net/hacks/10150/" },
+      { label: "Fork oracles-disasm", en: "oracles-disasm fork", url: "https://github.com/soaresden/oracles-disasm/tree/fr/crossworld1" }
     ],
-    platforms: ["gbc", "web"],
+    platforms: ["gbc", "web", "android"],
     shot: "zeldaoracles", accent: "#15803d"
   },
   {
