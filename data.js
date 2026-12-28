@@ -637,7 +637,7 @@ const PROJECTS = [
     url: "https://soaresden.github.io/ZeldaOracleCombinedFR/",
     repo: "ZeldaOracleCombinedFR",
     links: [
-      { label: "Patchs BPS (v2.2)", en: "BPS patches (v2.2)", url: "https://github.com/soaresden/ZeldaOracleCombinedFR/releases/latest" },
+      { label: "Patchs BPS (v2.2.1)", en: "BPS patches (v2.2.1)", url: "https://github.com/soaresden/ZeldaOracleCombinedFR/releases/latest" },
       { label: "Fiche romhacking.net", en: "romhacking.net page", url: "https://www.romhacking.net/hacks/10150/" },
       { label: "Fork oracles-disasm (branche fr/crossworld1)", en: "oracles-disasm fork (fr/crossworld1 branch)", url: "https://github.com/soaresden/oracles-disasm/tree/fr/crossworld1" }
     ],
