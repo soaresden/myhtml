@@ -736,9 +736,9 @@ const PROJECTS = [
     cat: "consoles",
     console: "retroid",
     title: "LED Retroid 5",
-    kind: "Batocera · Python",
-    desc: "Pilote les LED des sticks du Retroid Pocket 5 : couleurs par bouton gardées au redémarrage, ou niveau de batterie en couleur. Tout est intégré à Batocera lui-même : couleurs et luminosité des LED du Retroid Pocket 5, mode batterie avec ses paliers et couleurs prêtes à l'emploi.",
-    en: { desc: "Controls the Retroid Pocket 5 stick LEDs: per-button colours kept after reboot, or the battery level as a colour. All of it is merged into Batocera itself: colours and brightness of the Retroid Pocket 5 LEDs, a battery mode with its levels and colour presets." },
+    kind: "Ancien outil · 2026",
+    desc: "Pilotait les LED des sticks du Retroid Pocket 5 : couleurs par bouton gardées au redémarrage, ou niveau de batterie en couleur. Plus besoin du script : tout est maintenant intégré à Batocera lui-même (couleurs et luminosité des LED, mode batterie avec ses paliers, couleurs prêtes à l'emploi).",
+    en: { kind: "Older tool · 2026", desc: "Controlled the Retroid Pocket 5 stick LEDs: per-button colours kept after reboot, or the battery level as a colour. The script is no longer needed: all of it is now built into Batocera itself (LED colours and brightness, a battery mode with its levels, colour presets)." },
     url: "https://github.com/soaresden/Retroid5_Led_Batocera",
     repo: "Retroid5_Led_Batocera",
     links: [
