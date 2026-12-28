@@ -3,6 +3,7 @@
 // Projet :
 //   cat        id de la catégorie (CATEGORIES)
 //   also       autres catégories où le projet apparaît aussi (ex. ["android"])
+//   video      vidéo YouTube de la fiche : { fr: "id", en: "id" } (en facultatif) ; chargée seulement au clic
 //   game       id du jeu (GAMES) : les projets d'un même jeu sont regroupés sous une seule vignette
 //   console    id de la console (CONSOLES) : dans « Outils consoles », regroupement par console
 //   title      nom affiché
@@ -375,6 +376,7 @@ const PROJECTS = [
     en: { kind: "Android game · Play Store beta",
       desc: "A creature sleeps in every barcode: a book, a shampoo, a pack of pasta, scan it and wake it up. 36 races, 7 ranks from D to Z, and the same product gives two friends different creatures. Battles are played in rhythm on the barcode's rune, you look after your team, and you cross the lands of ZeBraltar to the king's castle. Two phones link up without Internet to battle, trade and chat. No ads, no account, 5 scans a day, in 4 languages." },
     url: "https://groups.google.com/g/zebrawlbeta",
+    video: { fr: "vk01lZV9SI8", en: "-l2yFgfE_dQ" },
     links: [
       { label: "Activer le test Play Store", en: "Join the Play Store test", url: "https://play.google.com/apps/testing/com.swarz.zebrawl" },
       { label: "Confidentialité", en: "Privacy", url: "https://soaresden.github.io/zebrawl-confidentialite/" }
@@ -833,6 +835,7 @@ const PROJECTS = [
     en: { kind: "Phone · Play Store test",
       desc: "My Phone app, replacing the manufacturer's one. Musical keypad (38 instruments, melody composer) and T9 search, call waiting, conference, call notes, 23 themes with animated backgrounds, stats and a yearly « Wrapped », contacts map, widgets, automatic speakerphone and gestures, call log backup, and a Wear OS watch app (T9 keypad, recents, call back). 6 languages, no ads, no account. In closed testing on the Play Store." },
     url: "https://groups.google.com/g/diallodialer",
+    video: { fr: "5_ZsiPIeF6Q" },
     links: [
       { label: "Activer le test Play Store", en: "Join the Play Store test", url: "https://play.google.com/apps/testing/fr.soaresden.diallo" },
       { label: "Présentation", en: "Features", url: "https://soaresden.github.io/di-allo-dialerandroid/docs/" },
@@ -844,13 +847,13 @@ const PROJECTS = [
   {
     cat: "android", new: true,
     title: "Bodycount",
-    kind: "Appli Android · bêta Play Store",
+    kind: "Appli Android · Play Store",
     desc: "Le carnet de ta vie amoureuse en version jeu : une fiche avec avatar pour chaque rencontre, un agenda de rendez-vous, des défis (alphabet, tour du monde, astro) et des cartes rares à collectionner. Tout reste sur le téléphone, chiffré et verrouillé ; ni compte ni pub.",
-    en: { kind: "Android app · Play Store beta",
+    en: { kind: "Android app · Play Store",
       desc: "Your love life log as a game: a card with an avatar for each encounter, a date planner, challenges (alphabet, around the world, astrology) and rare cards to collect. Everything stays on the phone, encrypted and locked; no account, no ads." },
-    url: "https://groups.google.com/g/bodycountapp",
+    url: "https://play.google.com/store/apps/details?id=com.grobezeur.bodycount",
+    video: { fr: "FK7iMIHNXKk", en: "IwX798dUu4w" },
     links: [
-      { label: "Activer le test Play Store", en: "Join the Play Store test", url: "https://play.google.com/apps/testing/com.grobezeur.bodycount" },
       { label: "Confidentialité", en: "Privacy", url: "https://soaresden.github.io/BodyCountApp/politique-de-confidentialite.html" }
     ],
     platforms: ["android"],

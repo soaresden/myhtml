@@ -269,6 +269,7 @@ function openSheet(p){
   sheet.style.setProperty("--c", colorOf(p));
   $("#sheetInner").innerHTML = `
     <div class="sheet-art">${artFor(p).replace(' loading="lazy"', "")}
+      ${p.video ? `<button class="sheet-play" type="button">▶ ${T("Voir la vidéo", "Watch the video")}</button>` : ""}
       <button class="sheet-close" type="button" aria-label="${T("Fermer", "Close")}">✕</button>
     </div>
     <div class="sheet-body">
@@ -282,10 +283,22 @@ function openSheet(p){
         <div class="actions">${actions}</div>
       </div>
     </div>`;
+  const play = sheet.querySelector(".sheet-play");
+  if (play) play.addEventListener("click", () => {
+    // YouTube seulement au clic (rien n'est chargé avant), sans cookies de suivi
+    const id = (EN && p.video.en) || p.video.fr;
+    const art = sheet.querySelector(".sheet-art");
+    art.classList.add("playing");
+    art.querySelector("img, svg")?.remove(); play.remove();
+    art.insertAdjacentHTML("afterbegin", `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="${escapeHtml(L(p, "title"))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`);
+  });
   sheet.showModal();
   sheet.querySelector(".actions a").focus();
   if (p.dl) loadDl(p);
 }
+
+// Fermer la fiche coupe la vidéo
+sheet.addEventListener("close", () => sheet.querySelector(".sheet-art iframe")?.remove());
 
 /* ── Téléchargements GitHub d'une appli (compteurs publics des Releases) ──
    Aucun pisteur dans l'appli : on lit juste le nombre de téléchargements de chaque APK publié.

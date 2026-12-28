@@ -250,6 +250,16 @@ button { font: inherit; color: inherit; }
 .sheet-inner { max-height: inherit; overflow-y: auto; }
 .sheet-art { position: relative; aspect-ratio: 8 / 3; background: var(--surface-2); }
 .sheet-art img, .sheet-art svg { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+.sheet-art.playing { aspect-ratio: 16 / 9; background: #000; }
+.sheet-art iframe { display: block; width: 100%; height: 100%; border: 0; }
+.sheet-play {
+  position: absolute; left: 16px; bottom: 14px;
+  padding: 9px 16px; border: 0; border-radius: 999px; cursor: pointer;
+  background: rgb(12 11 9 / .78); color: #fff; font: 700 .9rem var(--body);
+  backdrop-filter: blur(4px); box-shadow: 0 4px 14px rgb(0 0 0 / .3);
+  transition: transform .15s ease, background .15s ease;
+}
+.sheet-play:hover { transform: scale(1.05); background: var(--c); }
 .sheet-close {
   position: absolute; top: 12px; right: 12px;
   width: 36px; height: 36px; border-radius: 50%;
