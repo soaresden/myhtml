@@ -227,6 +227,16 @@ function fit(){
   const gap = parseFloat(css.columnGap) || 12;
   const cap = parseFloat(css.getPropertyValue("--cap")) || 52;
   const mobile = matchMedia("(max-width: 760px)").matches;
+  // Téléphone à l'horizontale : peu de hauteur, donc des lignes sur plusieurs colonnes
+  const short = matchMedia("(max-height: 540px)").matches;
+  box.classList.toggle("short", short);
+  if (short) {
+    const n = W >= 520 ? 3 : 2, lines = Math.ceil(MAX_ITEMS / n);
+    box.classList.add("rows");
+    box.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
+    box.style.gridAutoRows = `${Math.floor((H - 6 * (lines - 1)) / lines)}px`;
+    return;
+  }
   const height = (w, c) => { const r = Math.ceil(MAX_ITEMS / c); return r * (w * 3 / 8 + cap) + gap * (r - 1); };
 
   // Colonnes : 2 (ou 3) sur mobile ; sur ordinateur, le moins de colonnes possible
@@ -289,16 +299,60 @@ function openSheet(p){
     const id = (EN && p.video.en) || p.video.fr;
     const art = sheet.querySelector(".sheet-art");
     art.classList.add("playing");
+    sheet.classList.add("playing");
     art.querySelector("img, svg")?.remove(); play.remove();
     art.insertAdjacentHTML("afterbegin", `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="${escapeHtml(L(p, "title"))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`);
   });
+  sheetText = L(p, "desc"); sheetPage = 0;
+  sheet.classList.remove("dl-open");
   sheet.showModal();
   sheet.querySelector(".actions a").focus();
+  fitSheet();
   if (p.dl) loadDl(p);
 }
 
 // Fermer la fiche coupe la vidéo
-sheet.addEventListener("close", () => sheet.querySelector(".sheet-art iframe")?.remove());
+sheet.addEventListener("close", () => { sheet.querySelector(".sheet-art iframe")?.remove(); sheet.classList.remove("playing"); });
+
+// La fiche tient toujours dans l'écran, sans défiler : l'image puis le texte se resserrent ;
+// si ça ne suffit pas (texte long, petit téléphone), le texte passe en pages avec « Suite ».
+let sheetText = "", sheetPage = 0;
+function fitSheet(){
+  const inner = $("#sheetInner"), desc = sheet.querySelector(".sheet-desc");
+  if (!sheet.open || !desc) return;
+  const fits = () => inner.scrollHeight <= inner.clientHeight + 1;
+  const shrink = () => { for (let k = 0; k <= 12; k++) { sheet.style.setProperty("--k", k / 12); if (fits()) return true; } return false; };
+  desc.textContent = sheetText;
+  if (!shrink()) {
+    const parts = sheetText.match(/[^.!?…]+[.!?…]+\s*|[^.!?…]+$/g) || [sheetText];
+    for (let n = 2; n <= 5; n++) {
+      const pages = [""], goal = sheetText.length / n;
+      for (const x of parts) {
+        if (pages.at(-1) && pages.length < n && pages.at(-1).length + x.length / 2 > goal) pages.push("");
+        pages[pages.length - 1] += x;
+      }
+      const put = (t, k) => { desc.textContent = t.trim() + " "; desc.insertAdjacentHTML("beforeend", `<button class="more" type="button">${k + 1 < pages.length ? T("Suite", "More") : T("Début", "Start")} ${k + 1}/${pages.length} ›</button>`); };
+      put(pages.reduce((a, b) => (b.length > a.length ? b : a)), 0);
+      if (!shrink() && n < 5) continue;
+      sheetPage %= pages.length;
+      put(pages[sheetPage], sheetPage);
+      break;
+    }
+  }
+  sheetWatch.takeRecords();
+}
+const sheetWatch = new MutationObserver(() => fitSheet());
+sheetWatch.observe($("#sheetInner"), { childList: true, subtree: true });
+new ResizeObserver(() => fitSheet()).observe(document.documentElement);
+sheet.addEventListener("click", (e) => { const more = e.target.closest(".more");
+  if (!more) return;
+  // petit écran : le graphique des téléchargements prend la place du texte, et inversement
+  if (more.classList.contains("dl-more")) more.textContent = sheet.classList.toggle("dl-open") ? "‹ " + T("Texte", "Text") : T("Graphique", "Chart") + " ›";
+  else sheetPage++;
+  fitSheet();
+  (more.isConnected ? more : sheet.querySelector(".sheet-desc .more"))?.focus();
+});
+sheet.addEventListener("toggle", () => fitSheet(), true);
 
 /* ── Téléchargements GitHub d'une appli (compteurs publics des Releases) ──
    Aucun pisteur dans l'appli : on lit juste le nombre de téléchargements de chaque APK publié.
@@ -346,7 +400,7 @@ async function loadDl(p){
   const read = (r) => `${r.v} · ${fmtDay(r.date)} · <b>${fmtN(r.n)}</b> ${T(r.n > 1 ? "téléchargements" : "téléchargement", r.n === 1 ? "download" : "downloads")}`;
   const oldTxt = old ? " " + T(`Anciennes installations prévenues du passage au Play Store : ${fmtN(old)}.`, `Old installs told to move to the Play Store: ${fmtN(old)}.`) : "";
   box.innerHTML = `
-    <div class="dl-top"><span class="dl-num">${fmtN(total)}</span><span class="dl-lbl">${T("téléchargements de l'APK", "APK downloads")}</span></div>
+    <div class="dl-top"><span class="dl-num">${fmtN(total)}</span><span class="dl-lbl">${T("téléchargements de l'APK", "APK downloads")}</span><button class="more dl-more" type="button">${T("Graphique", "Chart")} ›</button></div>
     <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${T("Téléchargements par version", "Downloads per version")}">
       <line class="base" x1="0" x2="${W}" y1="${top + ph + .5}" y2="${top + ph + .5}"/>${bars}
     </svg>
