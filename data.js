@@ -367,6 +367,21 @@ const PROJECTS = [
     platforms: ["android"],
     shot: "xplosives"
   },
+  {
+    cat: "creation", also: ["android"], wide: true, new: true,
+    title: "Zebrawl",
+    kind: "Jeu Android · bêta Play Store",
+    desc: "Dans chaque code-barres dort une créature : un livre, un shampoing, un paquet de pâtes, on scanne et on la réveille. 36 races, 7 rangs de D à Z, et le même produit ne donne pas la même créature à deux amis. Les combats se jouent en rythme sur la rune du code-barres, on prend soin de son équipe, et on traverse les terres de ZeBraltar jusqu'au château du roi. Deux téléphones se relient sans Internet pour se battre, échanger et discuter. Pas de pub ni de compte, 5 scans par jour, en 4 langues.",
+    en: { kind: "Android game · Play Store beta",
+      desc: "A creature sleeps in every barcode: a book, a shampoo, a pack of pasta, scan it and wake it up. 36 races, 7 ranks from D to Z, and the same product gives two friends different creatures. Battles are played in rhythm on the barcode's rune, you look after your team, and you cross the lands of ZeBraltar to the king's castle. Two phones link up without Internet to battle, trade and chat. No ads, no account, 5 scans a day, in 4 languages." },
+    url: "https://groups.google.com/g/zebrawlbeta",
+    links: [
+      { label: "Activer le test Play Store", en: "Join the Play Store test", url: "https://play.google.com/apps/testing/com.swarz.zebrawl" },
+      { label: "Confidentialité", en: "Privacy", url: "https://soaresden.github.io/zebrawl-confidentialite/" }
+    ],
+    platforms: ["android"],
+    shot: "zebrawl"
+  },
 
   {
     cat: "creation", also: ["outils"], wide: true, new: true,
