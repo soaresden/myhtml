@@ -134,6 +134,13 @@ button { font: inherit; color: inherit; }
 .topbar .lang-btn { padding: 0 10px; height: 36px; font-size: .8rem; }
 .rail-foot a.icon-btn { display: grid; place-items: center; color: var(--muted); }
 .rail-foot a.icon-btn:hover { color: var(--ink); }
+/* Écran peu haut (portable) : la colonne se resserre pour garder ses boutons du bas */
+@media (max-height: 760px) {
+  .rail { gap: 10px; padding: 12px 0 10px; }
+  .nav { gap: 2px; }
+  .nav-item { height: 35px; }
+  .logo { flex: none; }
+}
 .topbar, .cats { display: none; }
 
 /* ── Vue (catégorie, accueil, recherche) ───────────────── */
@@ -312,6 +319,11 @@ button { font: inherit; color: inherit; }
   .cat-grid .nav-item:active .nav-ico { animation: var(--a) .7s ease; }
   .cat-grid .nav-item[aria-current="page"] .nav-label { color: #fff; }
   .cat-grid .nav-ico { font-size: 1.4rem; }
+  .cafe {
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    width: max-content; margin: 14px auto 0; padding: 6px 10px;
+    color: var(--muted); font-size: .85rem; text-decoration: none;
+  }
   .cat-grid .nav-label {
     position: static; transform: none; opacity: 1; padding: 0; background: none; color: var(--ink);
     box-shadow: none; white-space: normal; font-size: .8rem; line-height: 1.2;

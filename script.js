@@ -26,7 +26,7 @@ const L = (o, key) => (EN && o.en && o.en[key]) || o[key];
 if (EN) {
   $$("[data-en]").forEach((e) => { e.innerHTML = e.getAttribute("data-en"); });
   $$("[data-en-placeholder]").forEach((e) => { e.placeholder = e.getAttribute("data-en-placeholder"); });
-  $$("[data-en-label]").forEach((e) => { e.setAttribute("aria-label", e.getAttribute("data-en-label")); });
+  $$("[data-en-label]").forEach((e) => { e.setAttribute("aria-label", e.getAttribute("data-en-label")); if (e.title) e.title = e.getAttribute("data-en-label"); });
   document.title = "soaresden · the workshop";
 }
 $$(".lang-btn").forEach((b) => {
