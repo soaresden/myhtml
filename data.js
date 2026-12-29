@@ -655,8 +655,8 @@ const PROJECTS = [
     url: "https://soaresden.github.io/ZeldaGullsOfLife/",
     repo: "ZeldaGullsOfLife",
     links: [
-      { label: "Jouer : v1.0.6, le jeu complet", en: "Play: v1.0.6, the full game", url: "https://soaresden.github.io/ZeldaGullsOfLife/#atelier" },
-      { label: "Appli Android (sans la ROM)", en: "Android app (ROM not included)", url: "https://github.com/soaresden/ZeldaGullsOfLife/releases/download/v1.0.6/GullsOfLife-v1.0.6-android.apk" }
+      { label: "Jouer : v1.0.7, le jeu complet", en: "Play: v1.0.7, the full game", url: "https://soaresden.github.io/ZeldaGullsOfLife/#atelier" },
+      { label: "Appli Android (sans la ROM)", en: "Android app (ROM not included)", url: "https://github.com/soaresden/ZeldaGullsOfLife/releases/download/v1.0.7/GullsOfLife-v1.0.7-android.apk" }
     ],
     platforms: ["gbc", "android"],
     shot: "gullsoflife"
