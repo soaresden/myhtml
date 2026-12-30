@@ -45,8 +45,8 @@ const CATEGORIES = [
     blurb: "Mes applis pour le téléphone, la montre et Android Auto.",
     en: { label: "Android apps", short: "Android", blurb: "My apps for the phone, the watch and Android Auto." } },
   { id: "route", label: "Sur la route", short: "Route", icon: "🛵", color: "#059669",
-    blurb: "Carburant, trottinette et dashcam : des applis pour ce qui roule.",
-    en: { label: "On the road", short: "Road", blurb: "Fuel, scooter and dashcam: apps for things on wheels." } },
+    blurb: "Carburant et trottinette : des applis pour ce qui roule.",
+    en: { label: "On the road", short: "Road", blurb: "Fuel and scooter: apps for things on wheels." } },
   { id: "media", label: "Photo & vidéo", short: "Média", icon: "📷", color: "#4f46e5",
     blurb: "Ranger, dédoublonner et habiller des milliers de fichiers.",
     en: { label: "Photo & video", short: "Media", blurb: "Sort, deduplicate and dress up thousands of files." } },
@@ -899,18 +899,6 @@ const PROJECTS = [
     repo: "Ix7Companion",
     platforms: ["android", "wear"],
     art: "ix7"
-  },
-  {
-    cat: "route",
-    title: "DashCam Player",
-    kind: "Lecteur dashcam Yantop",
-    desc: "Remplace GXPlayer depuis la carte SD : décode la trace GPS cachée dans les vidéos, reconstruit les trajets et signale les chocs pendant les stationnements.",
-    en: { kind: "Yantop dashcam player",
-      desc: "Replaces GXPlayer from the SD card: decodes the GPS track hidden in the videos, rebuilds the trips and flags bumps while parked." },
-    url: "https://github.com/soaresden/YantopDashcamViewer",
-    repo: "YantopDashcamViewer",
-    platforms: ["pc"],
-    art: "dashcam", accent: "#0284c7"
   },
 
   // ── Photo & vidéo ────────────────────────────────────────
