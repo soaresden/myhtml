@@ -325,15 +325,20 @@ function fitSheet(){
   desc.textContent = sheetText;
   if (!shrink()) {
     const parts = sheetText.match(/[^.!?…]+[.!?…]+\s*|[^.!?…]+$/g) || [sheetText];
-    for (let n = 2; n <= 5; n++) {
+    for (let n = 2; n <= 7; n++) {
       const pages = [""], goal = sheetText.length / n;
       for (const x of parts) {
         if (pages.at(-1) && pages.length < n && pages.at(-1).length + x.length / 2 > goal) pages.push("");
         pages[pages.length - 1] += x;
       }
       const put = (t, k) => { desc.textContent = t.trim() + " "; desc.insertAdjacentHTML("beforeend", `<button class="more" type="button">${k + 1 < pages.length ? T("Suite", "More") : T("Début", "Start")} ${k + 1}/${pages.length} ›</button>`); };
-      put(pages.reduce((a, b) => (b.length > a.length ? b : a)), 0);
-      if (!shrink() && n < 5) continue;
+      // toutes les pages doivent tenir, pas seulement la plus longue ; même taille partout
+      let ok = false;
+      for (let k = 0; k <= 12 && !ok; k++) {
+        sheet.style.setProperty("--k", k / 12);
+        ok = pages.every((t, i) => { put(t, i); return fits(); });
+      }
+      if (!ok && n < 7) continue;
       sheetPage %= pages.length;
       put(pages[sheetPage], sheetPage);
       break;
