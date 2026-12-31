@@ -193,7 +193,7 @@ button { font: inherit; color: inherit; }
   transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
 }
 .tiles.enter .tile { animation: rise .45s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--n) * 45ms); }
-@keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+@keyframes rise { from { opacity: 0; transform: scale(.94); } }
 .tile:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--c) 45%, var(--line)); }
 .tile-art { position: relative; display: block; aspect-ratio: 8 / 3; background: var(--surface-2); border-bottom: 1px solid var(--line); overflow: hidden; }
 .tile-art img, .tile-art svg {

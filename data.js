@@ -93,8 +93,8 @@ const CONSOLES = [
     blurb: "Homebrew et rétro-ingénierie sur PlayStation 2.",
     en: { blurb: "Homebrew and reverse engineering on PlayStation 2." } },
   { id: "retroid", name: "Retroid Pocket · Batocera", short: "Retroid", icon: "🎮", color: "#a855f7", shot: "ngage",
-    blurb: "Ma console portable sous Batocera : ses LED, la N-Gage et les jeux Java des Nokia, proposés à Batocera lui-même.",
-    en: { blurb: "My handheld running Batocera: its LEDs, the N-Gage and Nokia Java games, offered to Batocera itself." } }
+    blurb: "Ma console portable sous Batocera : ses LED, l'enregistrement vidéo, la N-Gage et les jeux Java des Nokia, proposés à Batocera lui-même.",
+    en: { blurb: "My handheld running Batocera: its LEDs, video recording, the N-Gage and Nokia Java games, offered to Batocera itself." } }
 ];
 
 const MX5 = "https://soaresden.github.io/MazdaMx5-nd-rf-ingames/";
@@ -631,14 +631,14 @@ const PROJECTS = [
     cat: "mods", game: "zelda", new: true,
     title: "Zelda Oracles Combined en 5 langues",
     kind: "Traduction + options · en ligne et sur Android",
-    desc: "Le hack « crossworld » qui réunit Oracle of Ages et Oracle of Seasons dans une seule ROM, en français, anglais, allemand, italien et espagnol (traductions officielles des ROMs européennes). Options à cocher : une grotte avec les 8 boss à la suite, trois anneaux à la fois, nager sans marteler, graines Gasha plantées et récoltées à distance, anneaux évalués sur place… Mais aussi : suivi 100 % (tout se trouve en une seule partie), cœurs et récompenses sur la carte, barre d'état en bas. Ou, au choix, les deux jeux séparés avec juste la barre en bas, ou une version pour cartouche flash de 2 Mo. La ROM est fabriquée dans le navigateur à partir de ses propres jeux. Et sur téléphone, une appli Android (sans les jeux) la fabrique et la fait tourner, au doigt ou à la manette ; la langue et les options se changent en cours de partie.",
+    desc: "Le hack « crossworld » qui réunit Oracle of Ages et Oracle of Seasons dans une seule ROM, avec les cinq langues dedans : français, anglais, allemand, italien et espagnol (traductions officielles des ROMs européennes). La langue et la place de la barre d'état se choisissent dans le jeu. Options à cocher : une grotte avec les 8 boss à la suite, trois anneaux à la fois, nager sans marteler, graines Gasha plantées et récoltées à distance, anneaux évalués sur place… Mais aussi : suivi 100 % (tout se trouve en une seule partie), écran Progression, cœurs et récompenses sur la carte. Ou, au choix, les deux jeux séparés avec juste la barre en bas, ou une version pour cartouche flash de 2 Mo, dans une langue. La ROM est fabriquée dans le navigateur à partir de ses propres jeux. Et sur téléphone, une appli Android (sans les jeux) la fabrique et la fait tourner, au doigt ou à la manette ; la langue et les options se changent en cours de partie.",
     en: { title: "Zelda Oracles Combined in 5 languages", kind: "Translation + options · online and on Android",
-      desc: "The crossworld hack that merges Oracle of Ages and Oracle of Seasons into one ROM, in French, English, German, Italian and Spanish (official translations from the European ROMs). Options to tick: a cave with the 8 bosses in a row, three rings at once, swimming without mashing, Gasha Seeds planted and harvested from afar, rings appraised on the spot… And also: a 100% tracker (everything can be found in a single playthrough), hearts and rewards on the map, status bar at the bottom. Or, if you prefer, the two separate games with just the bottom bar, or a build for 2 MB flash carts. The ROM is built in the browser from your own games. On a phone, an Android app (games not included) builds it and runs it, by touch or with a controller; language and options can be changed mid-game." },
+      desc: "The crossworld hack that merges Oracle of Ages and Oracle of Seasons into one ROM, with all five languages inside: French, English, German, Italian and Spanish (official translations from the European ROMs). Language and status bar position are picked in the game. Options to tick: a cave with the 8 bosses in a row, three rings at once, swimming without mashing, Gasha Seeds planted and harvested from afar, rings appraised on the spot… And also: a 100% tracker (everything can be found in a single playthrough), a Progress screen, hearts and rewards on the map. Or, if you prefer, the two separate games with just the bottom bar, or a build for 2 MB flash carts, in one language. The ROM is built in the browser from your own games. On a phone, an Android app (games not included) builds it and runs it, by touch or with a controller; language and options can be changed mid-game." },
     url: "https://soaresden.github.io/ZeldaOracleCombinedFR/",
     repo: "ZeldaOracleCombinedFR",
     links: [
       { label: "Appli Android", en: "Android app", url: "https://github.com/soaresden/ZeldaOracleCombinedFR/releases/latest/download/ZeldaOracles-android.apk" },
-      { label: "Patchs BPS (v2.3)", en: "BPS patches (v2.3)", url: "https://github.com/soaresden/ZeldaOracleCombinedFR/releases/latest" },
+      { label: "Patchs BPS", en: "BPS patches", url: "https://github.com/soaresden/ZeldaOracleCombinedFR/releases/latest" },
       { label: "romhacking.net", url: "https://www.romhacking.net/hacks/10150/" },
       { label: "Fork oracles-disasm", en: "oracles-disasm fork", url: "https://github.com/soaresden/oracles-disasm/tree/fr/crossworld1" }
     ],
@@ -655,9 +655,9 @@ const PROJECTS = [
     url: "https://soaresden.github.io/ZeldaGullsOfLife/",
     repo: "ZeldaGullsOfLife",
     links: [
-      { label: "Jouer : v1.0.8, le jeu complet", en: "Play: v1.0.8, the full game", url: "https://soaresden.github.io/ZeldaGullsOfLife/#atelier" },
+      { label: "Jouer : le jeu complet", en: "Play the full game", url: "https://soaresden.github.io/ZeldaGullsOfLife/#atelier" },
       { label: "La soluce, sans spoiler", en: "The spoiler-free walkthrough", url: "https://soaresden.github.io/ZeldaGullsOfLife/#soluce" },
-      { label: "Appli Android", en: "Android app", url: "https://github.com/soaresden/ZeldaGullsOfLife/releases/download/v1.0.8/GullsOfLife-v1.0.8-android.apk" }
+      { label: "Appli Android", en: "Android app", url: "https://github.com/soaresden/ZeldaGullsOfLife/releases/latest" }
     ],
     platforms: ["gbc", "android"],
     shot: "gullsoflife"
@@ -674,6 +674,18 @@ const PROJECTS = [
     links: [{ label: "La nouvelle page (branche redesign)", en: "The new page (redesign branch)", url: "https://github.com/soaresden/LADXR/tree/redesign" }],
     platforms: ["gbc", "web"],
     shot: "ladxr"
+  },
+  {
+    cat: "mods", new: true,
+    title: "DBZ UltimateUltimate Battle 22",
+    kind: "Mod PS1 · patcher en ligne",
+    desc: "Dragon Ball Z : Ultimate Battle 22 (PS1, version française) remis à neuf : combats à 60 images par seconde, vrais rayons de ki propres à chaque personnage, combos, liste des coups dans la pause et chargements plus courts. Un mode Histoire de 22 chapitres, les scènes coupées en Europe retrouvées, avec les voix japonaises et des sous-titres français, un championnat et un mode Croissance refaits, 22 ou 27 combattants et des écrans redessinés. On dépose son propre disque et la page le patche dans le navigateur.",
+    en: { title: "DBZ UltimateUltimate Battle 22", kind: "PS1 mod · online patcher",
+      desc: "Dragon Ball Z: Ultimate Battle 22 (PS1, French version) made new again: fights at 60 frames per second, real ki beams for each character, combos, a move list in the pause menu and shorter loading. A 22-chapter Story mode, the scenes cut in Europe brought back with Japanese voices and French subtitles, a rebuilt tournament and Build Up mode, 22 or 27 fighters and redrawn screens. Drop your own disc and the page patches it in the browser." },
+    url: "https://soaresden.github.io/DBZ-UltimateUltimate-Battle-22/",
+    repo: "DBZ-UltimateUltimate-Battle-22",
+    platforms: ["ps1", "web"],
+    shot: "ub22", accent: "#ea580c"
   },
   {
     cat: "mods", game: "pokemon", new: true,
@@ -783,6 +795,22 @@ const PROJECTS = [
     ],
     platforms: ["handheld"],
     art: "retroid", accent: "#a855f7"
+  },
+  {
+    cat: "consoles", new: true,
+    console: "retroid",
+    title: "Filmer ses parties sur Batocera",
+    kind: "Enregistrement vidéo · contribution",
+    desc: "L'enregistrement vidéo de Batocera, corrigé sur le Retroid Pocket 5 : le son ne se décale plus de l'image et la vidéo ne perd plus d'images. Un raccourci peut aussi lancer et arrêter l'enregistrement avec un seul bouton. Tout ça est intégré à Batocera. Proposés ensuite : un point rouge à l'écran pendant qu'on filme, et une capture du son plus régulière dans l'outil wf-recorder lui-même.",
+    en: { title: "Recording gameplay on Batocera", kind: "Video capture · contribution",
+      desc: "Batocera's video recording, fixed on the Retroid Pocket 5: the sound no longer drifts away from the picture and frames are no longer dropped. A hotkey can also start and stop a recording with a single button. All of it is merged into Batocera. Proposed next: a red dot on screen while recording, and steadier sound capture in the wf-recorder tool itself." },
+    url: "https://github.com/batocera-linux/batocera.linux/pull/17861",
+    links: [
+      { label: "Intégré : le raccourci", en: "Merged: the hotkey", url: "https://github.com/batocera-linux/batocera.linux/pull/17865" },
+      { label: "Proposé : le point rouge", en: "Proposed: the red dot", url: "https://github.com/batocera-linux/batocera.linux/pull/17867" }
+    ],
+    platforms: ["handheld"],
+    art: "enregistre", accent: "#dc2626"
   },
   {
     cat: "consoles", new: true,
