@@ -271,7 +271,7 @@ const sheet = $("#sheet");
 function openSheet(p){
   const repoUrl = p.repo ? `https://github.com/soaresden/${p.repo}` : null;
   const actions = [
-    `<a class="primary" href="${p.url}" target="_blank" rel="noreferrer">${isLive(p) ? T("Ouvrir", "Open") : T("Voir", "View")} ↗</a>`,
+    `<a class="primary" href="${L(p, "url")}" target="_blank" rel="noreferrer">${isLive(p) ? T("Ouvrir", "Open") : T("Voir", "View")} ↗</a>`,
     p.apk ? `<a href="${p.apk}" rel="noreferrer">APK</a>` : "",
     repoUrl && repoUrl !== p.url ? `<a href="${repoUrl}" target="_blank" rel="noreferrer">Code</a>` : ""
   ].join("");
@@ -287,7 +287,7 @@ function openSheet(p){
       <h2 id="sheetTitle">${escapeHtml(L(p, "title"))}</h2>
       <p class="sheet-desc">${escapeHtml(L(p, "desc"))}</p>
       ${p.dl ? `<div class="dl" id="dl"><div class="dl-lbl">${T("Chargement des téléchargements…", "Loading downloads…")}</div></div>` : ""}
-      ${p.links ? `<div class="sublinks">${p.links.map((l) => `<a href="${l.url}" target="_blank" rel="noreferrer">${escapeHtml(EN && l.en ? l.en : l.label)}</a>`).join("")}</div>` : ""}
+      ${p.links ? `<div class="sublinks">${p.links.map((l) => `<a href="${EN && l.enUrl || l.url}" target="_blank" rel="noreferrer">${escapeHtml(EN && l.en ? l.en : l.label)}</a>`).join("")}</div>` : ""}
       <div class="sheet-foot">
         <div class="plats">${p.platforms.map((k) => `<span class="plat">${PLATFORMS[k]}</span>`).join("")}</div>
         <div class="actions">${actions}</div>
