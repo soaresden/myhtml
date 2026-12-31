@@ -684,6 +684,7 @@ const PROJECTS = [
       desc: "Dragon Ball Z: Ultimate Battle 22 (PS1, French version) made new again: fights at 60 frames per second, real ki beams for each character, combos, a move list in the pause menu and shorter loading. A 22-chapter Story mode, the scenes cut in Europe brought back with Japanese voices and French subtitles, a rebuilt tournament and Build Up mode, 22 or 27 fighters and redrawn screens. Drop your own disc and the page patches it in the browser." },
     url: "https://soaresden.github.io/DBZ-UltimateUltimate-Battle-22/",
     repo: "DBZ-UltimateUltimate-Battle-22",
+    links: [{ label: "La bande-annonce", en: "The trailer", url: "https://soaresden.github.io/DBZ-UltimateUltimate-Battle-22/video/bande-annonce.mp4" }],
     platforms: ["ps1", "web"],
     shot: "ub22", accent: "#ea580c"
   },
